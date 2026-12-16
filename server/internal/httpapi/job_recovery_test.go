@@ -25,10 +25,14 @@ func TestBatchRecoveryConfirmsObservedWithoutRemoteMutation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { a.Store.DB.Exec("DELETE FROM jobs WHERE id=?", j.ID) })
+	submittedID := j.ID
+	t.Cleanup(func() { a.Store.DB.Exec("DELETE FROM jobs WHERE id=?", submittedID) })
 	j, err = a.Store.ClaimJob(ctx, "recovery-fixture", time.Minute)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if j.ID != submittedID {
+		t.Fatalf("claimed another test's job: got %s (%s), want %s", j.ID, j.Kind, submittedID)
 	}
 	if err = a.Store.SaveJobItem(ctx, j, store.JobItem{Index: 0, State: "unknown", Detail: json.RawMessage(`{}`)}); err != nil {
 		t.Fatal(err)
@@ -69,10 +73,14 @@ func TestBatchRecoveryKeepsAmbiguousUnknownAndRejectsUnrelatedUser(t *testing.T)
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { a.Store.DB.Exec("DELETE FROM jobs WHERE id=?", j.ID) })
+	submittedID := j.ID
+	t.Cleanup(func() { a.Store.DB.Exec("DELETE FROM jobs WHERE id=?", submittedID) })
 	j, e = a.Store.ClaimJob(ctx, "unknown", time.Minute)
 	if e != nil {
 		t.Fatal(e)
+	}
+	if j.ID != submittedID {
+		t.Fatalf("claimed another test's job: got %s (%s), want %s", j.ID, j.Kind, submittedID)
 	}
 	if e = a.Store.SaveJobItem(ctx, j, store.JobItem{Index: 0, State: "unknown", Detail: json.RawMessage(`{}`)}); e != nil {
 		t.Fatal(e)

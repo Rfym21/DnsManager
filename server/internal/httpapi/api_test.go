@@ -55,7 +55,20 @@ func testUser(t *testing.T, a *API, role string) (store.User, string, string) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { a.Store.DB.Exec("DELETE FROM users WHERE id=?", id) })
+	t.Cleanup(func() {
+		// MySQL/PostgreSQL cases share one fixture database. Jobs and objects do
+		// not cascade with users, so remove this user's work before the next test
+		// can claim it or enqueue it again through the scheduler.
+		for _, query := range []string{
+			"DELETE FROM jobs WHERE owner_id=?",
+			"DELETE FROM objects WHERE owner_id=?",
+			"DELETE FROM users WHERE id=?",
+		} {
+			if _, err := a.Store.DB.Exec(query, id); err != nil {
+				t.Errorf("clean up test user resources: %v", err)
+			}
+		}
+	})
 	u, e := a.Store.User(context.Background(), id)
 	if e != nil {
 		t.Fatal(e)
