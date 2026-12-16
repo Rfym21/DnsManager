@@ -20,20 +20,66 @@ func (a *API) jobs(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, 403, "forbidden", "API 凭据不能读取任务")
 		return
 	}
-	items, err := a.Store.Jobs(r.Context(), principal(r), 100)
+	p := principal(r)
+	filters := []string{}
+	args := []any{}
+	if !p.Admin() {
+		filters = append(filters, "owner_id=?")
+		args = append(args, p.User.ID)
+	}
+	for _, key := range []string{"resource_id", "kind", "state", "domain_id"} {
+		if v := r.URL.Query().Get(key); v != "" {
+			filters = append(filters, key+"=?")
+			args = append(args, v)
+		}
+	}
+	query := "SELECT id FROM jobs"
+	if len(filters) > 0 {
+		query += " WHERE " + strings.Join(filters, " AND ")
+	}
+	query += " ORDER BY created_at DESC,id DESC"
+	rows, err := a.Store.DB.QueryContext(r.Context(), query, args...)
 	if err != nil {
 		a.internal(w, r, err)
 		return
 	}
-	visible := make([]store.Job, 0, len(items))
-	for i := range items {
-		if !a.canJob(r.Context(), principal(r), items[i]) {
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			rows.Close()
+			a.internal(w, r, err)
+			return
+		}
+		ids = append(ids, id)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	visible := []store.Job{}
+	for _, id := range ids {
+		j, e := a.Store.Job(r.Context(), id)
+		if e != nil {
+			a.internal(w, r, e)
+			return
+		}
+		if !a.canJob(r.Context(), p, j) {
 			continue
 		}
-		items[i].Result = redactJSON(items[i].Result)
-		visible = append(visible, items[i])
+		j.Result = redactJSON(j.Result)
+		visible = append(visible, j)
 	}
-	send(w, 200, map[string]any{"items": visible})
+	total := len(visible)
+	q := r.URL.Query()
+	if q.Get("page_size") == "" {
+		q.Set("page_size", "50")
+		r.URL.RawQuery = q.Encode()
+	}
+	start, end := listBounds(r, total)
+	send(w, 200, map[string]any{"items": visible[start:end], "pagination": map[string]int{"total": total}})
 }
 func (a *API) canJob(ctx context.Context, p store.Principal, j store.Job) bool {
 	if !p.AllowsScope("dns:read") && !p.AllowsScope("admin") {
@@ -255,6 +301,25 @@ func (a *API) recordBatch(w http.ResponseWriter, r *http.Request) {
 		if !a.authorizeDomain(w, r, id, "dns:write") {
 			return
 		}
+		if req.Operation == "create" || req.Operation == "update" {
+			domain, err := a.Store.Domain(r.Context(), id)
+			if err != nil {
+				a.internal(w, r, err)
+				return
+			}
+			account, err := a.Store.Account(r.Context(), domain.AccountID)
+			if err != nil {
+				a.internal(w, r, err)
+				return
+			}
+			descriptor, _ := dns.Lookup(account.Provider)
+			for _, record := range req.Records {
+				if err := dns.ValidateProviderRecord(record, domain.ASCIIName, descriptor.Capabilities); err != nil {
+					a.fail(w, r, 400, "invalid_batch", err.Error())
+					return
+				}
+			}
+		}
 	}
 	if principal(r).DomainID != "" && len(req.DomainIDs) != 1 {
 		a.fail(w, r, 403, "forbidden", "域名会话不能操作跨域名批次")
@@ -308,6 +373,10 @@ func (a *API) objectAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		send(w, 200, map[string]any{"url": a.Config.PublicURL + "/webhooks/qq/" + o.ID, "until": until})
+		return
+	}
+	if action == "reset" && (o.Kind == "certificates" || o.Kind == "deployments") {
+		a.resetOrder(w, r, o)
 		return
 	}
 	if action == "pause" || action == "resume" {
@@ -383,4 +452,64 @@ func canonicalKind(kind string) string {
 		return "aliases"
 	}
 	return strings.ReplaceAll(kind, "-", "_")
+}
+
+// resetOrder keeps issued material and remote IDs while clearing completed order state.
+func (a *API) resetOrder(w http.ResponseWriter, r *http.Request, o store.Object) {
+	ctx := r.Context()
+	release, err := a.Store.LockResources(ctx, []string{"job-submit:" + o.ID})
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	defer release()
+	var count int
+	if err = a.Store.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM jobs WHERE resource_id=? AND state IN ('queued','running','retry','unknown')", o.ID).Scan(&count); err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	if count > 0 {
+		a.fail(w, r, 409, "resource_busy", "请先处理未完成任务")
+		return
+	}
+	var data map[string]json.RawMessage
+	if json.Unmarshal(o.Data, &data) != nil || data == nil {
+		a.fail(w, r, 400, "invalid_data", "资源配置无效")
+		return
+	}
+	if o.Kind == "certificates" {
+		var cert automation.CertificateData
+		if json.Unmarshal(o.Data, &cert) != nil || cert.AccountID == "" {
+			a.fail(w, r, 400, "invalid_data", "请选择签发订单")
+			return
+		}
+		switch cert.Checkpoint.Stage {
+		case "", "issued", "cancelled", "revoked":
+		default:
+			a.fail(w, r, 409, "resource_busy", "请先取消进行中的签发订单")
+			return
+		}
+		delete(data, "checkpoint")
+		delete(data, "status")
+	} else {
+		var deployment automation.DeploymentData
+		if json.Unmarshal(o.Data, &deployment) != nil {
+			a.fail(w, r, 400, "invalid_data", "部署配置无效")
+			return
+		}
+		if _, pending := deployment.Info["_dnsmgr_submit"]; pending {
+			a.fail(w, r, 409, "result_unknown", "请先核对上次部署结果")
+			return
+		}
+		delete(data, "deployed_fingerprint")
+		delete(data, "last_run")
+	}
+	o.Data, _ = json.Marshal(data)
+	saved, err := a.Store.SaveObject(ctx, o, false)
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	saved.Data = redactJSON(saved.Data)
+	send(w, 200, saved)
 }

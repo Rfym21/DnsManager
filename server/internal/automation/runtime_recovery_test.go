@@ -113,6 +113,31 @@ func TestScheduleLostResponseObservedWithoutDuplicateAndUpdatesBinding(t *testin
 	}
 }
 
+func TestScheduleProxyChoicePreservesUnlessExplicit(t *testing.T) {
+	for _, test := range []struct {
+		name, fields string
+		want         bool
+	}{
+		{"missing", `"record":{"value":"192.0.2.2"}`, true},
+		{"keep", `"record":{"value":"192.0.2.2","proxied":false},"proxy_mode":"keep"`, true},
+		{"off", `"record":{"value":"192.0.2.2"},"proxy_mode":"off"`, false},
+		{"legacy", `"record":{"value":"192.0.2.2","proxied":false}`, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			s, u, d, p, r := runtimeFixture(t)
+			p.records[0].Proxied = true
+			o := runtimeObject(t, s, u, d, "schedules", json.RawMessage(`{"record_id":"old","operation":"update",`+test.fields+"}"))
+			j := runtimeJob(t, s, u, o)
+			if _, err := r.schedule(context.Background(), j); err != nil {
+				t.Fatal(err)
+			}
+			if p.records[0].Proxied != test.want {
+				t.Fatal("proxy mode changed unexpectedly")
+			}
+		})
+	}
+}
+
 func TestMonitorLostResponseRecoversOriginalTransition(t *testing.T) {
 	s, u, d, p, r := runtimeFixture(t)
 	ctx := context.Background()

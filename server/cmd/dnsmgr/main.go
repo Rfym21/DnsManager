@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -34,7 +35,7 @@ func run() error {
 	if err := flags.Parse(os.Args[1:]); err != nil {
 		return err
 	}
-	command := "serve"
+	command := "run"
 	if flags.NArg() > 0 {
 		command = flags.Arg(0)
 	}
@@ -43,7 +44,7 @@ func run() error {
 		return nil
 	}
 	switch command {
-	case "serve", "worker", "migrate", "backup", "restore", "recover":
+	case "run", "serve", "worker", "migrate", "backup", "restore", "recover":
 	default:
 		return fmt.Errorf("unknown command %q", command)
 	}
@@ -80,32 +81,121 @@ func run() error {
 		slog.Info("schema migrations completed")
 		return nil
 	}
+	if command == "run" {
+		if err = s.Migrate(ctx); err != nil {
+			return fmt.Errorf("database migration: %w", err)
+		}
+		slog.Info("database schema ready")
+		return runCombined(ctx, s, cfg)
+	}
 	if command == "worker" {
-		runner := &automation.Runner{Store: s}
-		handlers := runner.Handlers()
-		for kind, handler := range runner.CertificateHandlers() {
-			handlers[kind] = handler
-		}
-		for kind, handler := range runner.NotificationHandlers() {
-			handlers[kind] = handler
-		}
-		worker := &automation.Worker{Store: s, Concurrency: cfg.WorkerConcurrency, Handlers: handlers, Schedule: runner.Tick}
-		slog.Info("worker started", "concurrency", cfg.WorkerConcurrency)
-		return worker.Run(ctx)
+		return runWorker(ctx, s, cfg)
 	}
+	return serveHTTP(ctx, newHTTPServer(s, cfg), nil)
+}
+
+func newWorker(s *store.Store, cfg config.Config) *automation.Worker {
+	runner := &automation.Runner{Store: s}
+	handlers := runner.Handlers()
+	for kind, handler := range runner.CertificateHandlers() {
+		handlers[kind] = handler
+	}
+	for kind, handler := range runner.NotificationHandlers() {
+		handlers[kind] = handler
+	}
+	return &automation.Worker{Store: s, Concurrency: cfg.WorkerConcurrency, Handlers: handlers, Schedule: runner.Tick}
+}
+
+func runWorker(ctx context.Context, s *store.Store, cfg config.Config) error {
+	slog.Info("worker started", "concurrency", cfg.WorkerConcurrency)
+	return newWorker(s, cfg).Run(ctx)
+}
+
+// runCombined serves HTTP and drains background jobs in one process.
+func runCombined(ctx context.Context, s *store.Store, cfg config.Config) error {
+	return serveHTTP(ctx, newHTTPServer(s, cfg), func(ctx context.Context) error {
+		return runWorker(ctx, s, cfg)
+	})
+}
+
+func newHTTPServer(s *store.Store, cfg config.Config) *http.Server {
 	api := httpapi.New(s, cfg)
-	server := &http.Server{Addr: cfg.Listen, Handler: api.Router, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 1 << 20}
-	errorsCh := make(chan error, 1)
-	go func() { slog.Info("API listening", "address", cfg.Listen); errorsCh <- server.ListenAndServe() }()
-	select {
-	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		return server.Shutdown(shutdown)
-	case err := <-errorsCh:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
-		return err
+	api.Version = version
+	return &http.Server{Addr: cfg.Listen, Handler: api.Router, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 1 << 20}
+}
+
+func serveHTTP(ctx context.Context, server *http.Server, background func(context.Context) error) error {
+	if err := ctx.Err(); err != nil {
+		return nil
 	}
+	// Bind before starting jobs, so a port conflict cannot execute queued work.
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return fmt.Errorf("HTTP listener: %w", err)
+	}
+	defer listener.Close()
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var workerDone chan error
+	if background != nil {
+		workerDone = make(chan error, 1)
+		go func() { workerDone <- background(runCtx) }()
+	}
+
+	serverDone := make(chan error, 1)
+	go func() {
+		slog.Info("API listening", "address", listener.Addr().String())
+		serverDone <- server.Serve(listener)
+	}()
+
+	var runErr error
+	workerExited, serverExited := background == nil, false
+	select {
+	case err := <-workerDone:
+		workerExited = true
+		if ctx.Err() == nil {
+			if err == nil {
+				runErr = errors.New("background worker stopped unexpectedly")
+			} else {
+				runErr = fmt.Errorf("background worker: %w", err)
+			}
+		}
+	case err := <-serverDone:
+		serverExited = true
+		if ctx.Err() == nil && !errors.Is(err, http.ErrServerClosed) {
+			runErr = fmt.Errorf("HTTP server: %w", err)
+		}
+	case <-ctx.Done():
+	}
+
+	cancel()
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer shutdownCancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		runErr = errors.Join(runErr, fmt.Errorf("HTTP shutdown: %w", err))
+		_ = server.Close()
+	}
+	if !serverExited {
+		select {
+		case err := <-serverDone:
+			if !errors.Is(err, http.ErrServerClosed) {
+				runErr = errors.Join(runErr, err)
+			}
+		case <-shutdownCtx.Done():
+			runErr = errors.Join(runErr, fmt.Errorf("HTTP shutdown wait: %w", shutdownCtx.Err()))
+			_ = server.Close()
+		}
+	}
+	if !workerExited {
+		select {
+		case err := <-workerDone:
+			if err != nil && ctx.Err() == nil {
+				runErr = errors.Join(runErr, fmt.Errorf("background worker: %w", err))
+			}
+		case <-shutdownCtx.Done():
+			runErr = errors.Join(runErr, fmt.Errorf("background worker shutdown: %w", shutdownCtx.Err()))
+		}
+	}
+	return runErr
 }

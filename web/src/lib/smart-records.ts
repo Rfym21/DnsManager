@@ -1,4 +1,5 @@
 import type { DNSRecord, Domain } from './types';
+import { supportsAlias } from './batch-capabilities';
 import { validateRecord } from './records';
 
 export type SmartRecord = { domain: Domain; record: DNSRecord; row: number };
@@ -33,6 +34,7 @@ export function parseSmartRecords(text: string, domains: Domain[], options: { do
     if (full === zone) name = '@'; else if (full.endsWith('.' + zone)) name = full.slice(0, -(zone.length + 1));
     else if (name !== '@' && name.includes('.') && !name.startsWith('_')) throw new Error(`第${index + 1}行的主机名不属于所选域名`);
     const type = options.type || (/^(\d{1,3}\.){3}\d{1,3}$/.test(value) ? 'A' : value.includes(':') && !/^https?:/.test(value) ? 'AAAA' : /^https?:\/\//.test(value) ? 'REDIRECT_URL' : /^(?:[\w-]+\.)+[\w-]+\.?$/.test(value) ? 'CNAME' : 'TXT');
+    if(type==='ALIAS'&&!supportsAlias(domain.provider)) throw new Error(domain.name+' 所在平台不支持 ALIAS 记录');
     const record: DNSRecord = { name, value, type, ttl: options.ttl, enabled: true, proxied: false };
     if (type === 'MX') record.priority = 10;
     const error = validateRecord(record); if (error) throw new Error(`第${index + 1}行：${error}`);

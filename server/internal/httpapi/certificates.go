@@ -113,9 +113,38 @@ func (a *API) certificateImport(w http.ResponseWriter, r *http.Request) {
 		Name       string `json:"name"`
 		Fullchain  string `json:"fullchain"`
 		PrivateKey string `json:"private_key"`
+		Version    int64  `json:"version"`
 	}
 	if !a.decode(w, r, &req) {
 		return
+	}
+	var existing store.Object
+	replacing := chi.URLParam(r, "id") != ""
+	if replacing {
+		var err error
+		existing, err = a.Store.Object(r.Context(), chi.URLParam(r, "id"))
+		if err != nil {
+			a.internal(w, r, err)
+			return
+		}
+		var old automation.CertificateData
+		if existing.Kind != "certificates" || json.Unmarshal(existing.Data, &old) != nil || old.AccountID != "" {
+			a.fail(w, r, 400, "invalid_certificate", "只有手动导入的证书可以替换材料")
+			return
+		}
+		if req.Version != existing.Version {
+			a.internal(w, r, store.ErrConflict)
+			return
+		}
+		var busy int
+		if err = a.Store.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM jobs WHERE resource_id=? AND state IN ('queued','running','retry','unknown')", existing.ID).Scan(&busy); err != nil {
+			a.internal(w, r, err)
+			return
+		}
+		if busy > 0 {
+			a.fail(w, r, 409, "resource_busy", "请先完成或核对证书的在途任务")
+			return
+		}
 	}
 	result, err := certprovider.ParseResult(req.Fullchain, req.PrivateKey)
 	if err != nil {
@@ -137,15 +166,37 @@ func (a *API) certificateImport(w http.ResponseWriter, r *http.Request) {
 		data.KeyType = "ecdsa"
 		data.KeySize = key.Curve.Params().BitSize
 	}
+	if req.Name == "" && replacing {
+		req.Name = existing.Name
+	}
 	if req.Name == "" {
 		req.Name = strings.Join(leaf.DNSNames, ", ")
 	}
 	raw, _ := json.Marshal(data)
-	o, err := a.Store.SaveObject(r.Context(), store.Object{Kind: "certificates", Name: req.Name, OwnerID: principal(r).User.ID, Data: raw, Active: true}, true)
+	object := store.Object{Kind: "certificates", Name: req.Name, OwnerID: principal(r).User.ID, Data: raw, Active: true}
+	if replacing {
+		var fields, next map[string]json.RawMessage
+		json.Unmarshal(existing.Data, &fields)
+		json.Unmarshal(raw, &next)
+		for key, value := range next {
+			fields[key] = value
+		}
+		delete(fields, "last_error")
+		object = existing
+		object.Data, _ = json.Marshal(fields)
+		if req.Name != "" {
+			object.Name = req.Name
+		}
+	}
+	o, err := a.Store.SaveObject(r.Context(), object, !replacing)
 	if err != nil {
 		a.internal(w, r, err)
 		return
 	}
 	o.Data = redactJSON(o.Data)
-	send(w, 201, o)
+	status := 201
+	if replacing {
+		status = 200
+	}
+	send(w, status, o)
 }

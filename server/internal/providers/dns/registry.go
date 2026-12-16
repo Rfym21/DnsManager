@@ -26,6 +26,10 @@ func Metadata() []Descriptor {
 	out := make([]Descriptor, len(descriptors))
 	for i, d := range descriptors {
 		d.Implemented = implemented(d.ID)
+		switch d.ID {
+		case "aliyun", "henet", "powerdns", "spaceship":
+			d.Capabilities.AliasRecord = true
+		}
 		d.Fields = append([]FormField(nil), d.Fields...)
 		for j := range d.Fields {
 			d.Fields[j].Options = append([]Option(nil), d.Fields[j].Options...)

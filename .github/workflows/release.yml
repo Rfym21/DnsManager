@@ -381,6 +381,6 @@ jobs:
             ```
 
             Download the archive for your OS (Linux, macOS or Windows) and architecture (amd64 or arm64).
-            The executable includes the frontend. Configure a MySQL, PostgreSQL or SQLite DSN and run `dnsmgr migrate` before starting API and Worker.
+            The executable includes the frontend. Configure a MySQL, PostgreSQL or SQLite DSN and run `dnsmgr run` to migrate the schema and start API and Worker together. Separate `serve` and `worker` commands remain available.
             Each archive includes VERSION, README.md, config.env.example and UPSTREAM_COMMIT, plus license notices if present.
             Verify downloads using `sha256sum --ignore-missing -c checksums.txt`.

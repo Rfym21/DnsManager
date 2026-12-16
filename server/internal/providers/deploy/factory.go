@@ -9,7 +9,7 @@ import (
 // Implemented is the common capability source for the factory and catalog.
 func Implemented(kind string) bool {
 	switch kind {
-	case "local", "ssh", "ftp", "btpanel", "mwpanel", "ratpanel", "acepanel", "nginxproxymanager", "xp", "lucky", "safeline", "opanel", "proxmox", "directadmin", "uusec", "gcore", "cachefly", "axisnow", "rainyun", "baishan", "kuocai", "cdnfly", "lecdn", "goedge", "doge", "cloudpanel", "amh", "kangle", "kangleadmin", "upyun", "synology", "btwaf", "qiniu", "ucloud", "s3storage", "aws", "btwin", "west", "ksyun", "k8s", "huawei", "baidu", "ctyun", "huoshan", "tencent", "unicloud", "fnos", "qzyun", "wangsu", "aliyun":
+	case "samwaf", "local", "ssh", "ftp", "btpanel", "mwpanel", "ratpanel", "acepanel", "nginxproxymanager", "xp", "lucky", "safeline", "opanel", "proxmox", "directadmin", "uusec", "gcore", "cachefly", "axisnow", "rainyun", "baishan", "kuocai", "cdnfly", "lecdn", "goedge", "doge", "cloudpanel", "amh", "kangle", "kangleadmin", "upyun", "synology", "btwaf", "qiniu", "ucloud", "s3storage", "aws", "btwin", "west", "ksyun", "k8s", "huawei", "baidu", "ctyun", "huoshan", "tencent", "unicloud", "fnos", "qzyun", "wangsu", "aliyun":
 		return true
 	}
 	return false
@@ -46,6 +46,15 @@ func New(kind string, cfg map[string]string, opts Options) (Provider, error) {
 			return nil, err
 		}
 		return &panelProvider{p}, nil
+	case "samwaf":
+		p, err := newHTTP(kind, cfg, opts)
+		if err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(cfg["api_key"]) == "" {
+			return nil, fmt.Errorf("SamWaf API key is required")
+		}
+		return &samWafProvider{p}, nil
 	case "nginxproxymanager":
 		p, err := newHTTP(kind, cfg, opts)
 		if err != nil {

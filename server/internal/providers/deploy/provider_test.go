@@ -47,7 +47,7 @@ func deployFixture(t *testing.T) (string, string) {
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: raw}))
 }
 func TestDeploymentCatalogContracts(t *testing.T) {
-	if len(Catalog) != 50 {
+	if len(Catalog) != 51 {
 		t.Fatalf("catalog size=%d", len(Catalog))
 	}
 	for _, d := range Catalog {

@@ -372,7 +372,7 @@ func normalizeImportRows(rows [][]string, lines []dns.Line, minTTL int, zone str
 		if (kind == "REDIRECT_URL" || kind == "FORWARD_URL") && !caps.Redirect {
 			issue("unsupported_redirect", "此平台不支持 URL 跳转记录")
 		}
-		if err := dns.ValidateRecord(record.Record, zone); err != nil {
+		if err := dns.ValidateProviderRecord(record.Record, zone, caps); err != nil {
 			issue("invalid_record", err.Error())
 		}
 		p.Items = append(p.Items, record)

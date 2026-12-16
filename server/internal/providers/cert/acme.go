@@ -590,7 +590,7 @@ func generateKey(kind string, size int) (string, error) {
 		key, err = ecdsa.GenerateKey(curve, rand.Reader)
 	case "", "RSA":
 		if size == 0 {
-			size = 2048
+			size = 3072
 		}
 		if size != 2048 && size != 3072 && size != 4096 {
 			return "", errors.New("RSA key size must be 2048, 3072 or 4096")

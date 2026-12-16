@@ -370,7 +370,7 @@ func (a *API) legacyRecords(w http.ResponseWriter, r *http.Request) {
 			legacyReply(w, 200, -1, "参数不能为空")
 			return
 		}
-		if err = dns.ValidateRecord(record, d.ASCIIName); err == nil {
+		if err = dns.ValidateProviderRecord(record, d.ASCIIName, p.Descriptor().Capabilities); err == nil {
 			if op == "add" {
 				_, err = p.CreateRecord(r.Context(), record)
 			} else {

@@ -30,6 +30,11 @@ func configurationData(kind string, before, incoming json.RawMessage) (json.RawM
 		}
 	}
 	if kind == "certificates" && len(before) > 0 {
+		for _, key := range []string{"fullchain", "private_key"} {
+			if value, ok := next[key]; ok && string(value) != string(old[key]) && string(value) != `""` {
+				return nil, errors.New("请使用替换证书材料操作更新证书与私钥")
+			}
+		}
 		for _, key := range []string{"account_id", "domains", "key_type", "key_size", "staging", "preferred_chain"} {
 			if value, ok := next[key]; ok && string(value) != string(old[key]) && !(len(old[key]) == 0 && (string(value) == `""` || string(value) == "false" || string(value) == "0")) {
 				return nil, errors.New("请新建证书配置来更换签发账户、域名或密钥参数，已有签发结果需保持一致")
@@ -41,7 +46,7 @@ func configurationData(kind string, before, incoming json.RawMessage) (json.RawM
 		"certificates":  {"account_id", "domains", "key_type", "key_size", "auto_renew", "renew_before_days", "staging", "preferred_chain"},
 		"deployments":   {"account_id", "certificate_id", "target", "auto_deploy", "window", "retry_policy"},
 		"monitors":      {"record_id", "name", "probe", "target", "port", "timeout_seconds", "tls_verify", "host", "expected_status", "expected_body", "connect_ip", "proxy_url", "proxy", "frequency_seconds", "failures", "recoveries", "mode", "main_value", "backup_value", "proxied", "condition_ids", "condition_threshold"},
-		"schedules":     {"record_id", "operation", "record", "schedule"},
+		"schedules":     {"record_id", "operation", "record", "schedule", "proxy_mode"},
 		"optimizations": {"source_url", "source_provider", "source_config", "ip_types", "line_mode", "ip_type", "record_names", "line", "ttl", "record_count", "interval_seconds"},
 		"delegations":   {"domain", "target", "account_domain_id"}, "aliases": {"alias", "domain_id"}, "categories": {"name", "remark"},
 		"notification_channels": {"provider", "config", "events"}, "proxy_profiles": {"url", "test_url"},
@@ -62,7 +67,7 @@ func configurationData(kind string, before, incoming json.RawMessage) (json.RawM
 	}
 	return json.Marshal(old)
 }
-func (a *API) validateReferences(ctx context.Context, o store.Object) error {
+func (a *API) validateReferences(ctx context.Context, o *store.Object) error {
 	var data map[string]json.RawMessage
 	if json.Unmarshal(o.Data, &data) != nil {
 		return errors.New("invalid object data")
@@ -84,11 +89,28 @@ func (a *API) validateReferences(ctx context.Context, o store.Object) error {
 	}
 	switch o.Kind {
 	case "certificates":
-		if err := ref("account_id", "issuer_accounts", true); err != nil {
-			return err
-		}
 		var d automation.CertificateData
-		json.Unmarshal(o.Data, &d)
+		if err := json.Unmarshal(o.Data, &d); err != nil {
+			return errors.New("证书配置格式不正确")
+		}
+		if d.AccountID != "" {
+			account, err := a.Store.Object(ctx, d.AccountID)
+			var issuer struct {
+				Provider string `json:"provider"`
+			}
+			if err != nil || account.Kind != "issuer_accounts" || json.Unmarshal(account.Data, &issuer) != nil || issuer.Provider == "" {
+				return errors.New("签发账户无效")
+			}
+			algorithm, size, err := certprovider.OrderKey(issuer.Provider, d.KeyType, d.KeySize)
+			if err != nil {
+				return err
+			}
+			if o.ID == "" {
+				data["key_type"], _ = json.Marshal(algorithm)
+				data["key_size"], _ = json.Marshal(size)
+				o.Data, _ = json.Marshal(data)
+			}
+		}
 		for _, name := range d.Domains {
 			if _, err := dns.CanonicalName(strings.TrimPrefix(name, "*.")); err != nil {
 				return errors.New("证书域名格式不正确")

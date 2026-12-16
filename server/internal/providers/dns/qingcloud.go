@@ -72,7 +72,7 @@ func (q *qingDNS) CreateDomain(ctx context.Context, name string) (Domain, error)
 }
 func qingID(id string) (string, string, error) {
 	a, b, ok := strings.Cut(id, "_")
-	if !ok || a == "" || b == "" {
+	if !ok || strings.Contains(b, "_") || !safeRecordID.MatchString(a) || !safeRecordID.MatchString(b) {
 		return "", "", errors.New("Qingcloud ID must contain record and value IDs")
 	}
 	return a, b, nil
@@ -124,7 +124,9 @@ func (q *qingDNS) ListRecords(ctx context.Context, o ListOptions) (RecordPage, e
 	rows := []Record{}
 	count := 0
 	for page := 0; page < 10000; page++ {
-		out, err := q.call(ctx, "GET", "/v1/dns/host/", map[string]any{"zone_name": q.zoneID, "offset": page * 100, "limit": 100, "search_word": o.Keyword})
+		// QingCloud searches host names here, not the values below each host.
+		// Apply Keyword only after expanding every host into its record values.
+		out, err := q.call(ctx, "GET", "/v1/dns/host/", map[string]any{"zone_name": q.zoneID, "offset": page * 100, "limit": 100})
 		if err != nil {
 			return RecordPage{}, err
 		}
@@ -143,16 +145,30 @@ func (q *qingDNS) ListRecords(ctx context.Context, o ListOptions) (RecordPage, e
 	}
 	return RecordPage{}, errors.New("host pagination limit exceeded")
 }
+func (q *qingDNS) recordGroup(ctx context.Context, rid string) (map[string]any, error) {
+	if !safeRecordID.MatchString(rid) {
+		return nil, ErrNotFound
+	}
+	out, err := q.call(ctx, "GET", "/v1/dr_id/"+pathID(rid), nil)
+	if err != nil {
+		return nil, err
+	}
+	data := obj(out, "data")
+	if str(data, "domain_record_id") != rid || q.zoneID == "" || !strings.EqualFold(strings.TrimSuffix(str(data, "zone_name"), "."), strings.TrimSuffix(q.zoneID, ".")) {
+		return nil, ErrNotFound
+	}
+	return data, nil
+}
 func (q *qingDNS) GetRecord(ctx context.Context, id string) (Record, error) {
 	rid, _, err := qingID(id)
 	if err != nil {
 		return Record{}, err
 	}
-	out, err := q.call(ctx, "GET", "/v1/dr_id/"+pathID(rid), nil)
+	data, err := q.recordGroup(ctx, rid)
 	if err != nil {
 		return Record{}, err
 	}
-	for _, r := range q.normalize(obj(out, "data")) {
+	for _, r := range q.normalize(data) {
 		if r.ID == id {
 			return r, nil
 		}
@@ -198,11 +214,11 @@ func (q *qingDNS) write(ctx context.Context, id string, r Record) (Record, error
 			return Record{}, err
 		}
 		path = "/v1/dr_id/" + pathID(rid)
-		out, err := q.call(ctx, "GET", path, nil)
+		d, err := q.recordGroup(ctx, rid)
 		if err != nil {
 			return Record{}, err
 		}
-		d := obj(out, "data")
+
 		members := 0
 		for _, group := range arr(d, "record") {
 			members += len(arr(group, "data"))
@@ -253,11 +269,11 @@ func (q *qingDNS) write(ctx context.Context, id string, r Record) (Record, error
 	}
 	if id == "" {
 		rid := str(out, "domain_record_id")
-		out, err = q.call(ctx, "GET", "/v1/dr_id/"+pathID(rid), nil)
+		data, err := q.recordGroup(ctx, rid)
 		if err != nil {
 			return Record{}, acceptedWriteError(q.kind, err)
 		}
-		for _, row := range q.normalize(obj(out, "data")) {
+		for _, row := range q.normalize(data) {
 			if row.Name == r.Name && row.Type == r.Type && row.Value == r.Value {
 				r.ID = row.ID
 				return r, nil
@@ -280,11 +296,11 @@ func (q *qingDNS) DeleteRecord(ctx context.Context, id string) error {
 		return err
 	}
 	path := "/v1/dr_id/" + pathID(rid)
-	out, err := q.call(ctx, "GET", path, nil)
+	d, err := q.recordGroup(ctx, rid)
 	if err != nil {
 		return err
 	}
-	d := obj(out, "data")
+
 	groups := []map[string]any{}
 	found := false
 	for _, g := range arr(d, "record") {
@@ -315,6 +331,9 @@ func (q *qingDNS) DeleteRecord(ctx context.Context, id string) error {
 func (q *qingDNS) SetStatus(ctx context.Context, id string, on bool) error {
 	_, vid, err := qingID(id)
 	if err != nil {
+		return err
+	}
+	if _, err = q.GetRecord(ctx, id); err != nil {
 		return err
 	}
 	encoded, _ := json.Marshal([]string{vid})

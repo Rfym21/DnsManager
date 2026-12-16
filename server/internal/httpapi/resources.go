@@ -34,6 +34,23 @@ func (a *API) dashboard(w http.ResponseWriter, r *http.Request) {
 			}
 			result[key] = count
 		}
+		if err = a.dashboardMetrics(r, result); err != nil {
+			a.internal(w, r, err)
+			return
+		}
+	}
+	result["domains_expiring"], result["domains_expired"] = 0, 0
+	for _, d := range domains {
+		if d.ExpiresAt == nil {
+			continue
+		}
+		key := "domains_expiring"
+		if d.ExpiresAt.Before(time.Now()) {
+			key = "domains_expired"
+		} else if time.Until(*d.ExpiresAt) > 30*24*time.Hour {
+			continue
+		}
+		result[key] = result[key].(int) + 1
 	}
 	send(w, 200, result)
 }
@@ -54,6 +71,7 @@ func (a *API) providers(w http.ResponseWriter, r *http.Request) {
 		var item map[string]any
 		json.Unmarshal(raw, &item)
 		item["category"] = "cert"
+		item["key_sizes"] = certprovider.KeySizes(descriptor.ID)
 		markSecretFields(item)
 		catalog = append(catalog, item)
 	}
@@ -89,7 +107,16 @@ func (a *API) accounts(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
-	send(w, 200, map[string]any{"items": items})
+	filtered := []store.Account{}
+	for _, item := range items {
+		search := strings.ToLower(r.URL.Query().Get("search"))
+		if search == "" || strings.Contains(strings.ToLower(item.Name+" "+item.Remark), search) {
+			filtered = append(filtered, item)
+		}
+	}
+	total := len(filtered)
+	start, end := listBounds(r, total)
+	send(w, 200, map[string]any{"items": filtered[start:end], "pagination": map[string]int{"total": total}})
 }
 func (a *API) accountDetail(w http.ResponseWriter, r *http.Request) {
 	if !a.admin(w, r) {
@@ -151,19 +178,23 @@ func (a *API) updateAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Name   string            `json:"name"`
+		Name   *string           `json:"name"`
 		Config map[string]string `json:"config"`
-		Remark string            `json:"remark"`
+		Remark *string           `json:"remark"`
 	}
 	if !a.decode(w, r, &req) {
 		return
 	}
-	if req.Name == "" {
+	if req.Name != nil && *req.Name == "" {
 		a.fail(w, r, 400, "validation_failed", "需要账户名称")
 		return
 	}
-	account.Name = req.Name
-	account.Remark = req.Remark
+	if req.Name != nil {
+		account.Name = *req.Name
+	}
+	if req.Remark != nil {
+		account.Remark = *req.Remark
+	}
 	for key, value := range req.Config {
 		if value != "" {
 			account.Config[key] = value
@@ -258,11 +289,14 @@ func (a *API) domains(w http.ResponseWriter, r *http.Request) {
 		if allowed, _ := a.Store.CanDomain(r.Context(), principal(r), domain.ID, "dns:write"); allowed {
 			domain.Permissions = append(domain.Permissions, "dns:write")
 		}
-		if search == "" || strings.Contains(strings.ToLower(domain.Name+" "+domain.Remark), search) {
+		if (search == "" || strings.Contains(strings.ToLower(domain.Name+" "+domain.Remark), search)) && domainMatches(domain, r.URL.Query()) {
 			filtered = append(filtered, domain)
 		}
 	}
-	send(w, 200, map[string]any{"items": filtered, "pagination": map[string]int{"total": len(filtered)}})
+	sortDomains(filtered, r.URL.Query())
+	total := len(filtered)
+	start, end := listBounds(r, total)
+	send(w, 200, map[string]any{"items": filtered[start:end], "pagination": map[string]int{"total": total}})
 }
 func (a *API) addDomain(w http.ResponseWriter, r *http.Request) {
 	if !a.admin(w, r) {
@@ -274,18 +308,58 @@ func (a *API) addDomain(w http.ResponseWriter, r *http.Request) {
 		Name             string `json:"name"`
 		Category         string `json:"category"`
 		Remark           string `json:"remark"`
+		Create           bool   `json:"create"`
+		Method           int    `json:"method"`
 	}
 	if !a.decode(w, r, &req) {
 		return
 	}
 	ascii, err := dns.CanonicalName(req.Name)
-	if err != nil || req.ProviderDomainID == "" {
+	if err != nil || (req.ProviderDomainID == "" && !req.Create && req.Method != 1) {
 		a.fail(w, r, 400, "invalid_domain", "域名或平台域名 ID 不正确")
 		return
 	}
-	if _, err = a.Store.Account(r.Context(), req.AccountID); err != nil {
+	account, err := a.Store.Account(r.Context(), req.AccountID)
+	if err != nil {
 		a.internal(w, r, err)
 		return
+	}
+	if req.Create || req.Method == 1 {
+		desc, ok := dns.Lookup(account.Provider)
+		if !ok || !desc.Capabilities.CreateDomain {
+			a.providerError(w, r, dns.ErrCapability)
+			return
+		}
+		release, e := a.Store.LockResources(r.Context(), []string{"dns-account:" + account.ID})
+		if e != nil {
+			a.internal(w, r, e)
+			return
+		}
+		defer release()
+		var count int
+		if e = a.Store.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM domains WHERE account_id=? AND ascii_name=?", account.ID, ascii).Scan(&count); e != nil {
+			a.internal(w, r, e)
+			return
+		}
+		if count > 0 {
+			a.internal(w, r, store.ErrConflict)
+			return
+		}
+		provider, e := a.DNSFactory(account.Provider, account.Config, "", "")
+		if e != nil {
+			a.providerError(w, r, e)
+			return
+		}
+		remote, e := provider.CreateDomain(r.Context(), ascii)
+		if e != nil {
+			a.providerError(w, r, e)
+			return
+		}
+		if remote.ID == "" {
+			a.fail(w, r, 502, "invalid_provider_response", "平台未返回域名ID，请先核对平台再重试")
+			return
+		}
+		req.ProviderDomainID = remote.ID
 	}
 	d, err := a.Store.AddDomain(r.Context(), store.Domain{AccountID: req.AccountID, ProviderDomainID: req.ProviderDomainID, Name: req.Name, ASCIIName: ascii, Category: req.Category, Remark: req.Remark})
 	if err != nil {
@@ -315,15 +389,27 @@ func (a *API) updateDomain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Category   string `json:"category"`
-		Remark     string `json:"remark"`
-		Quicklogin bool   `json:"quicklogin_enabled"`
-		Hidden     bool   `json:"hidden"`
+		Category            string     `json:"category"`
+		Remark              string     `json:"remark"`
+		Quicklogin          bool       `json:"quicklogin_enabled"`
+		Hidden              bool       `json:"hidden"`
+		RegisteredAt        *time.Time `json:"registered_at"`
+		ExpiresAt           *time.Time `json:"expires_at"`
+		ExpiryNoticeEnabled bool       `json:"expiry_notice_enabled"`
 	}
+	// Read the untouched fields under the mutation lock for partial PATCH requests.
+	existing, err := a.Store.Domain(r.Context(), chi.URLParam(r, "id"))
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	req.Category, req.Remark = existing.Category, existing.Remark
+	req.Quicklogin, req.Hidden = existing.QuickloginEnabled, existing.Hidden
+	req.RegisteredAt, req.ExpiresAt, req.ExpiryNoticeEnabled = existing.RegisteredAt, existing.ExpiresAt, existing.ExpiryNoticeEnabled
 	if !a.decode(w, r, &req) {
 		return
 	}
-	_, err := a.Store.DB.ExecContext(r.Context(), "UPDATE domains SET category=?,remark=?,quicklogin_enabled=?,hidden=?,updated_at=UTC_TIMESTAMP(6) WHERE id=?", req.Category, req.Remark, req.Quicklogin, req.Hidden, chi.URLParam(r, "id"))
+	_, err = a.Store.DB.ExecContext(r.Context(), "UPDATE domains SET category=?,remark=?,quicklogin_enabled=?,hidden=?,registered_at=?,expires_at=?,expiry_notice_enabled=?,updated_at=UTC_TIMESTAMP(6) WHERE id=?", req.Category, req.Remark, req.Quicklogin, req.Hidden, req.RegisteredAt, req.ExpiresAt, req.ExpiryNoticeEnabled, chi.URLParam(r, "id"))
 	if err != nil {
 		a.internal(w, r, err)
 		return
@@ -414,7 +500,7 @@ func (a *API) writeRecord(w http.ResponseWriter, r *http.Request, create bool) {
 	if record.TTL == 0 {
 		record.TTL = 1
 	}
-	if err := dns.ValidateRecord(record, d.ASCIIName); err != nil {
+	if err := dns.ValidateProviderRecord(record, d.ASCIIName, provider.Descriptor().Capabilities); err != nil {
 		a.fail(w, r, 400, "validation_failed", err.Error())
 		return
 	}
@@ -491,10 +577,17 @@ func (a *API) objects(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
-	for i := range items {
-		items[i].Data = redactJSON(items[i].Data)
+	if err = a.objectListMetadata(r, items); err != nil {
+		a.internal(w, r, err)
+		return
 	}
-	send(w, 200, map[string]any{"items": items})
+	filtered := filterObjects(items, r.URL.Query())
+	total := len(filtered)
+	start, end := listBounds(r, total)
+	for i := range filtered {
+		filtered[i].Data = redactJSON(filtered[i].Data)
+	}
+	send(w, 200, map[string]any{"items": filtered[start:end], "pagination": map[string]int{"total": total}})
 }
 func (a *API) object(w http.ResponseWriter, r *http.Request) {
 	if !a.admin(w, r) || !a.validKind(w, r) {
@@ -567,7 +660,7 @@ func (a *API) writeObject(w http.ResponseWriter, r *http.Request, create bool) {
 			return
 		}
 	}
-	if err := a.validateReferences(r.Context(), o); err != nil {
+	if err := a.validateReferences(r.Context(), &o); err != nil {
 		a.fail(w, r, 400, "validation_failed", err.Error())
 		return
 	}
@@ -650,51 +743,7 @@ func mergeSecrets(old, new json.RawMessage) json.RawMessage {
 	out, _ := json.Marshal(after)
 	return out
 }
-func (a *API) audit(w http.ResponseWriter, r *http.Request) {
-	p := principal(r)
-	if p.DomainID != "" || (p.Token && !p.AllowsScope("admin")) {
-		a.fail(w, r, 403, "forbidden", "此会话不能读取审计日志")
-		return
-	}
-	query := "SELECT id,actor_id,action,resource_type,resource_id,domain_id,request_id,detail,created_at FROM audit_events"
-	args := []any{}
-	filters := []string{}
-	if !p.Admin() {
-		filters = append(filters, "actor_id=? AND (domain_id IS NULL OR EXISTS (SELECT 1 FROM domain_grants g WHERE g.user_id=? AND g.domain_id=audit_events.domain_id))")
-		args = append(args, p.User.ID, p.User.ID)
-	}
-	if domainID := r.URL.Query().Get("domain_id"); domainID != "" {
-		if !a.authorizeDomain(w, r, domainID, "dns:read") {
-			return
-		}
-		filters = append(filters, "domain_id=?")
-		args = append(args, domainID)
-	}
-	if len(filters) > 0 {
-		query += " WHERE " + strings.Join(filters, " AND ")
-	}
-	query += " ORDER BY id DESC LIMIT 200"
-	rows, err := a.Store.DB.QueryContext(r.Context(), query, args...)
-	if err != nil {
-		a.internal(w, r, err)
-		return
-	}
-	defer rows.Close()
-	items := []map[string]any{}
-	for rows.Next() {
-		var id int64
-		var actor, action, kind, resource, request string
-		var domain *string
-		var detail []byte
-		var created any
-		if err = rows.Scan(&id, &actor, &action, &kind, &resource, &domain, &request, &detail, &created); err != nil {
-			a.internal(w, r, err)
-			return
-		}
-		items = append(items, map[string]any{"id": id, "actor_id": actor, "action": action, "resource_type": kind, "resource_id": resource, "domain_id": domain, "request_id": request, "detail": redactJSON(detail), "created_at": created})
-	}
-	send(w, 200, map[string]any{"items": items})
-}
+func (a *API) audit(w http.ResponseWriter, r *http.Request) { a.auditQuery(w, r, false) }
 func (a *API) settings(w http.ResponseWriter, r *http.Request) {
 	if !a.admin(w, r) {
 		return
@@ -733,7 +782,7 @@ func (a *API) settings(w http.ResponseWriter, r *http.Request) {
 }
 func editableSetting(name string) bool {
 	switch name {
-	case "site", "network", "deployment_security", "security", "retention":
+	case "site", "network", "deployment_security", "security", "retention", "optimization":
 		return true
 	}
 	return false

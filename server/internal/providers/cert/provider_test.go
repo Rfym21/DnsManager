@@ -455,3 +455,23 @@ func TestCloudOrderLostResponseCannotCreateAnotherOrder(t *testing.T) {
 		t.Fatal("lost response caused duplicate cloud order", err, orders)
 	}
 }
+
+func TestIssuerOrderKeyPreferences(t *testing.T) {
+	for _, test := range []struct {
+		issuer  string
+		rsa, ec int
+		large   bool
+	}{
+		{"letsencrypt", 3072, 384, true}, {"aliyun", 3072, 256, true}, {"tencent", 2048, 256, false}, {"ucloud", 3072, 384, false}, {"huoshan", 3072, 384, true},
+	} {
+		for algorithm, size := range map[string]int{"rsa": test.rsa, "ecdsa": test.ec} {
+			key, err := cloudKeyRequest(test.issuer, Request{KeyType: algorithm})
+			if err != nil || key.KeySize != size {
+				t.Fatal(test, algorithm, key, err)
+			}
+		}
+		if _, _, err := OrderKey(test.issuer, "RSA", 4096); (err == nil) != test.large {
+			t.Fatal(test, err)
+		}
+	}
+}

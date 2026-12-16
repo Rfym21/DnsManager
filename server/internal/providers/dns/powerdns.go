@@ -167,7 +167,7 @@ func parseContent(typ, value string) (string, *int) {
 			return decoded, nil
 		}
 	}
-	if typ == "CNAME" || typ == "NS" || typ == "PTR" {
+	if typ == "ALIAS" || typ == "CNAME" || typ == "NS" || typ == "PTR" {
 		return strings.TrimSuffix(value, "."), nil
 	}
 	return value, nil
@@ -180,7 +180,7 @@ func formatContent(r Record) (string, error) {
 			value = strconv.Quote(value)
 		}
 	}
-	if typ == "CNAME" || typ == "NS" || typ == "PTR" || typ == "MX" {
+	if typ == "ALIAS" || typ == "CNAME" || typ == "NS" || typ == "PTR" || typ == "MX" {
 		var err error
 		value, err = CanonicalName(value)
 		if err != nil {

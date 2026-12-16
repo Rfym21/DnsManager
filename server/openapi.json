@@ -727,6 +727,28 @@
           "implemented": {
             "type": "boolean"
           },
+          "key_sizes": {
+            "additionalProperties": false,
+            "properties": {
+              "ecdsa": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "rsa": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "rsa",
+              "ecdsa"
+            ],
+            "type": "object"
+          },
           "max_domains": {
             "type": "integer"
           },
@@ -1041,6 +1063,9 @@
       "DNSCapabilities": {
         "additionalProperties": false,
         "properties": {
+          "alias_record": {
+            "type": "boolean"
+          },
           "aliases": {
             "type": "boolean"
           },
@@ -1076,6 +1101,7 @@
           }
         },
         "required": [
+          "alias_record",
           "status",
           "remark",
           "redirect",
@@ -2179,6 +2205,20 @@
             "format": "date-time",
             "type": "string"
           },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiry_notice_enabled": {
+            "type": "boolean"
+          },
           "hidden": {
             "type": "boolean"
           },
@@ -2210,6 +2250,17 @@
           "quicklogin_enabled": {
             "type": "boolean"
           },
+          "registered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "remark": {
             "type": "string"
           }
@@ -2225,7 +2276,8 @@
           "remark",
           "quicklogin_enabled",
           "hidden",
-          "created_at"
+          "created_at",
+          "expiry_notice_enabled"
         ],
         "type": "object"
       },
@@ -3241,11 +3293,15 @@
           "observed": {
             "type": "string"
           },
+          "run_count": {
+            "type": "integer"
+          },
           "switched": {
             "type": "boolean"
           }
         },
         "required": [
+          "run_count",
           "healthy",
           "consecutive_failures",
           "consecutive_recoveries",
@@ -3678,6 +3734,30 @@
         ],
         "type": "object"
       },
+      "OptimizationSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "source_config": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "source_provider": {
+            "enum": [
+              "",
+              "wetest",
+              "hostmonit",
+              "xingpingcn"
+            ],
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Pagination": {
         "additionalProperties": false,
         "properties": {
@@ -4095,6 +4175,9 @@
           "operation": {
             "type": "string"
           },
+          "proxy_mode": {
+            "type": "string"
+          },
           "record": {
             "$ref": "#/components/schemas/DNSRecord"
           },
@@ -4111,6 +4194,9 @@
         "additionalProperties": false,
         "properties": {
           "operation": {
+            "type": "string"
+          },
+          "proxy_mode": {
             "type": "string"
           },
           "record": {
@@ -4238,6 +4324,9 @@
           },
           "network": {
             "$ref": "#/components/schemas/NetworkSettings"
+          },
+          "optimization": {
+            "$ref": "#/components/schemas/OptimizationSettings"
           },
           "retention": {
             "$ref": "#/components/schemas/RetentionSettings"
@@ -4378,10 +4467,24 @@
             ]
           },
           "name": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "remark": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -4395,11 +4498,34 @@
           "category": {
             "type": "string"
           },
+          "expires_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiry_notice_enabled": {
+            "type": "boolean"
+          },
           "hidden": {
             "type": "boolean"
           },
           "quicklogin_enabled": {
             "type": "boolean"
+          },
+          "registered_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "remark": {
             "type": "string"
@@ -4860,11 +4986,62 @@
           "private_key": {
             "type": "string",
             "writeOnly": true
+          },
+          "version": {
+            "type": "integer"
           }
         },
         "required": [
           "fullchain",
           "private_key"
+        ],
+        "type": "object"
+      },
+      "post_api_v1_domain_batchesRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JSONValue"
+            },
+            "type": "object"
+          },
+          "domains": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "account_id": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "provider_domain_id": {
+                  "type": "string"
+                },
+                "remark": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "operation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation"
         ],
         "type": "object"
       },
@@ -4876,6 +5053,12 @@
           },
           "category": {
             "type": "string"
+          },
+          "create": {
+            "type": "boolean"
+          },
+          "method": {
+            "type": "integer"
           },
           "name": {
             "type": "string"
@@ -5099,6 +5282,54 @@
         ],
         "type": "object"
       },
+      "post_api_v1_objects_kind_batchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JSONValue"
+            },
+            "type": "object"
+          },
+          "domains": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "account_id": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "provider_domain_id": {
+                  "type": "string"
+                },
+                "remark": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "operation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "type": "object"
+      },
       "post_api_v1_record_batchesRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5147,6 +5378,39 @@
         ],
         "type": "object"
       },
+      "post_api_v1_record_changes_previewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "domain_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "ttl": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_ids",
+          "name",
+          "type",
+          "value"
+        ],
+        "type": "object"
+      },
       "post_api_v1_record_imports_previewRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5183,6 +5447,15 @@
           "username",
           "password"
         ],
+        "type": "object"
+      },
+      "post_api_v1_system_updateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "post_api_v1_tokensRequest": {
@@ -5245,6 +5518,76 @@
           "role"
         ],
         "type": "object"
+      },
+      "post_api_v1_users_id_passwordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "new_password": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "post_mcpRequest": {
+        "oneOf": [
+          {
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/JSONValue"
+              },
+              "jsonrpc": {
+                "enum": [
+                  "2.0"
+                ],
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "params": {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JSONValue"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "jsonrpc",
+              "method"
+            ],
+            "type": "object"
+          },
+          {
+            "items": {
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/JSONValue"
+                },
+                "jsonrpc": {
+                  "enum": [
+                    "2.0"
+                  ],
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "params": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JSONValue"
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "jsonrpc",
+                "method"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        ]
       },
       "post_qqbot_webhookRequest": {
         "additionalProperties": false,
@@ -5377,6 +5720,29 @@
         },
         "required": [
           "theme"
+        ],
+        "type": "object"
+      },
+      "put_api_v1_certificates_id_materialRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "fullchain": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "private_key": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fullchain",
+          "private_key"
         ],
         "type": "object"
       },
@@ -6174,7 +6540,53 @@
       "get": {
         "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。",
         "operationId": "get_api_v1_accounts",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain_name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -8840,12 +9252,173 @@
     },
     "/api/v1/audit": {
       "get": {
-        "description": "普通用户会话仅本人且当前授权域名的事件，管理员可读全部；Bearer 需 admin scope；独立域名会话禁止。",
+        "description": "普通用户会话仅本人且当前授权域名的事件，管理员可读全部；Bearer 需 admin scope；独立域名会话仅本域名事件。",
         "operationId": "get_api_v1_audit",
         "parameters": [
           {
             "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "domain_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain_name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expiry_status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
             "required": false,
             "schema": {
               "type": "string"
@@ -8864,16 +9437,20 @@
                         "$ref": "#/components/schemas/AuditEvent"
                       },
                       "type": "array"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "pagination"
                   ],
                   "type": "object"
                 }
               }
             },
-            "description": "读取最近200条审计事件成功"
+            "description": "分页筛选完整审计历史成功"
           },
           "401": {
             "content": {
@@ -8949,7 +9526,7 @@
             "bearerToken": []
           }
         ],
-        "summary": "读取最近200条审计事件",
+        "summary": "分页筛选完整审计历史",
         "tags": [
           "audit"
         ],
@@ -10498,6 +11075,151 @@
         "x-go-handler": "certificateDownload"
       }
     },
+    "/api/v1/certificates/{id}/material": {
+      "put": {
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。fullchain/private_key 必须匹配；解析 SAN、算法与有效期，导入证书不自动续期，普通响应私钥脱敏。",
+        "operationId": "put_api_v1_certificates_id_material",
+        "parameters": [
+          {
+            "description": "资源标识；record/hostname/tunnel/route 使用平台ID，其他 id 使用 Go 资源ID。",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cookie 会话必须提交 auth 响应中的 csrf_token；Bearer 不需要。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/put_api_v1_certificates_id_materialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceObject"
+                }
+              }
+            },
+            "description": "导入 PEM 证书成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: invalid_certificate, invalid_json, validation_failed。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "invalid_certificate",
+              "invalid_json",
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: csrf_failed, forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "csrf_failed",
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: conflict, resource_busy。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "conflict",
+              "resource_busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "导入 PEM 证书",
+        "tags": [
+          "certificates"
+        ],
+        "x-authorization": "admin",
+        "x-chi-path": "/api/v1/certificates/{id}/material",
+        "x-go-handler": "certificateImport"
+      }
+    },
     "/api/v1/dashboard": {
       "get": {
         "description": "",
@@ -10508,7 +11230,9 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": false,
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
                   "properties": {
                     "accounts": {
                       "type": "integer"
@@ -10622,6 +11346,180 @@
         "x-go-handler": "dashboard"
       }
     },
+    "/api/v1/domain-batches": {
+      "post": {
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。管理员最多200项；每项复用原接口的权限、引用保护与互斥锁。读取 failed/succeeded 及 items，不以 HTTP200 判断全部成功。",
+        "operationId": "post_api_v1_domain_batches",
+        "parameters": [
+          {
+            "description": "Cookie 会话必须提交 auth 响应中的 csrf_token；Bearer 不需要。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/post_api_v1_domain_batchesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "failed": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "result": {
+                            "$ref": "#/components/schemas/JSONValue"
+                          },
+                          "status": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "result"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "succeeded": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "succeeded",
+                    "failed",
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "执行逐项管理批次成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: invalid_batch, invalid_json, invalid_operation, validation_failed。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "invalid_batch",
+              "invalid_json",
+              "invalid_operation",
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: csrf_failed, forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "csrf_failed",
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: conflict, resource_busy。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "conflict",
+              "resource_busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "执行逐项管理批次",
+        "tags": [
+          "domain-batches"
+        ],
+        "x-authorization": "admin",
+        "x-chi-path": "/api/v1/domain-batches",
+        "x-go-handler": "managementBatch"
+      }
+    },
     "/api/v1/domains": {
       "get": {
         "description": "需要目标域名 dns:read 授权及 Bearer dns:read scope；管理员、受限用户与独立域名会话均按当前权限核对。",
@@ -10629,7 +11527,152 @@
         "parameters": [
           {
             "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expiry_status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
             "required": false,
             "schema": {
               "type": "string"
@@ -10648,10 +11691,14 @@
                         "$ref": "#/components/schemas/Domain"
                       },
                       "type": "array"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "pagination"
                   ],
                   "type": "object"
                 }
@@ -10742,7 +11789,7 @@
         "x-go-handler": "domains"
       },
       "post": {
-        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。需要 account_id、provider_domain_id、name，name 保留显示形式并转换为 ASCII/Punycode。",
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。需要 account_id、name；create=true 对支持平台创建新 Zone，否则需要 provider_domain_id。",
         "operationId": "post_api_v1_domains",
         "parameters": [
           {
@@ -10774,7 +11821,7 @@
                 }
               }
             },
-            "description": "添加已有平台域名成功"
+            "description": "创建平台域名或登记已有域名成功"
           },
           "400": {
             "content": {
@@ -10857,6 +11904,19 @@
             "x-error-codes": [
               "internal_error"
             ]
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: invalid_provider_response。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "invalid_provider_response"
+            ]
           }
         },
         "security": [
@@ -10867,7 +11927,7 @@
             "bearerToken": []
           }
         ],
-        "summary": "添加已有平台域名",
+        "summary": "创建平台域名或登记已有域名",
         "tags": [
           "domains"
         ],
@@ -12751,10 +13811,14 @@
                         "$ref": "#/components/schemas/Domain"
                       },
                       "type": "array"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "pagination"
                   ],
                   "type": "object"
                 }
@@ -15638,6 +16702,278 @@
         "x-go-handler": "createRecord"
       }
     },
+    "/api/v1/domains/{id}/records-export": {
+      "get": {
+        "description": "需要目标域名 dns:read 授权及 Bearer dns:read scope；管理员、受限用户与独立域名会话均按当前权限核对。",
+        "operationId": "get_api_v1_domains_id_records_export",
+        "parameters": [
+          {
+            "description": "资源标识；record/hostname/tunnel/route 使用平台ID，其他 id 使用 Go 资源ID。",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "enabled",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "value",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "base64": {
+                      "type": "boolean"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "content_type": {
+                      "type": "string"
+                    },
+                    "filename": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "content",
+                    "filename",
+                    "content_type",
+                    "base64",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "导出筛选后的全部记录为 XLSX成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: conflict, result_unknown。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "conflict",
+              "result_unknown"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: export_limit。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "export_limit"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unsupported_capability。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unsupported_capability"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: audit_failed_after_write, internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "audit_failed_after_write",
+              "internal_error"
+            ]
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: provider_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "provider_error"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "导出筛选后的全部记录为 XLSX",
+        "tags": [
+          "domains"
+        ],
+        "x-authorization": "dns-read",
+        "x-chi-path": "/api/v1/domains/{id}/records-export",
+        "x-go-handler": "recordExport"
+      }
+    },
     "/api/v1/domains/{id}/records/{record}": {
       "delete": {
         "description": "需要目标域名 dns:write 授权及 Bearer dns:write scope；独立域名会话可修改其授权域名。Cookie 写入需 CSRF/同源，远端写入受资源锁保护。",
@@ -17006,7 +18342,161 @@
       "get": {
         "description": "需 dns:read 或 admin scope；仅任务所有者或管理员，独立会话仅本域名。每个任务涉及的所有域名重新核对 dns:read；非 DNS 批次需管理员凭据。",
         "operationId": "get_api_v1_jobs",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expiry_status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -17019,16 +18509,20 @@
                         "$ref": "#/components/schemas/Job"
                       },
                       "type": "array"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "pagination"
                   ],
                   "type": "object"
                 }
               }
             },
-            "description": "读取最近100个可见任务成功"
+            "description": "分页筛选可见任务成功"
           },
           "401": {
             "content": {
@@ -17104,7 +18598,7 @@
             "bearerToken": []
           }
         ],
-        "summary": "读取最近100个可见任务",
+        "summary": "分页筛选可见任务",
         "tags": [
           "jobs"
         ],
@@ -18002,6 +19496,790 @@
         "x-go-handler": "retryJob"
       }
     },
+    "/api/v1/monitors/overview": {
+      "get": {
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。",
+        "operationId": "get_api_v1_monitors_overview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "active": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "job_state": {
+                            "type": "string"
+                          },
+                          "job_updated_at": {
+                            "$ref": "#/components/schemas/DateTime"
+                          },
+                          "last_error": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "run_count": {
+                            "type": "integer"
+                          },
+                          "state": {
+                            "$ref": "#/components/schemas/MonitorState"
+                          },
+                          "switch_count_24h": {
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "run_count": {
+                      "type": "integer"
+                    },
+                    "switch_count_24h": {
+                      "type": "integer"
+                    },
+                    "switched": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "worker_last_seen": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "Time": {
+                          "$ref": "#/components/schemas/DateTime"
+                        },
+                        "Valid": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "worker_running": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "读取容灾运行统计成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: conflict。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "conflict"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "读取容灾运行统计",
+        "tags": [
+          "monitors"
+        ],
+        "x-authorization": "admin",
+        "x-chi-path": "/api/v1/monitors/overview",
+        "x-go-handler": "monitorOverview"
+      }
+    },
+    "/api/v1/objects/monitors/{id}/history": {
+      "delete": {
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。before 为过去的截止时间，审计原记录保留。",
+        "operationId": "delete_api_v1_objects_monitors_id_history",
+        "parameters": [
+          {
+            "description": "资源标识；record/hostname/tunnel/route 使用平台ID，其他 id 使用 Go 资源ID。",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain_name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expiry_status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cookie 会话必须提交 auth 响应中的 csrf_token；Bearer 不需要。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OK"
+                }
+              }
+            },
+            "description": "清理策略历史视图成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: invalid_date。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "invalid_date"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: csrf_failed, forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "csrf_failed",
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: conflict, resource_busy。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "conflict",
+              "resource_busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "清理策略历史视图",
+        "tags": [
+          "objects"
+        ],
+        "x-authorization": "admin",
+        "x-chi-path": "/api/v1/objects/monitors/{id}/history",
+        "x-go-handler": "monitorHistory"
+      },
+      "get": {
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。",
+        "operationId": "get_api_v1_objects_monitors_id_history",
+        "parameters": [
+          {
+            "description": "资源标识；record/hostname/tunnel/route 使用平台ID，其他 id 使用 Go 资源ID。",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain_name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expiry_status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEvent"
+                      },
+                      "type": "array"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "pagination"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "读取策略切换历史成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: invalid_date。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "invalid_date"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: conflict。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "conflict"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "读取策略切换历史",
+        "tags": [
+          "objects"
+        ],
+        "x-authorization": "admin",
+        "x-chi-path": "/api/v1/objects/monitors/{id}/history",
+        "x-go-handler": "monitorHistory"
+      }
+    },
     "/api/v1/objects/{kind}": {
       "get": {
         "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。",
@@ -18029,6 +20307,255 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "certificate_domain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "certificate_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires_within",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expiry_status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "healthy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "job_state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "remark",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "schedule_type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search_field",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statuses",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -18043,10 +20570,14 @@
                         "$ref": "#/components/schemas/ResourceObject"
                       },
                       "type": "array"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "pagination"
                   ],
                   "type": "object"
                 }
@@ -18291,6 +20822,203 @@
         "x-authorization": "admin",
         "x-chi-path": "/api/v1/objects/{kind}",
         "x-go-handler": "createObject"
+      }
+    },
+    "/api/v1/objects/{kind}/batch": {
+      "post": {
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。管理员最多200项；每项复用原接口的权限、引用保护与互斥锁。读取 failed/succeeded 及 items，不以 HTTP200 判断全部成功。",
+        "operationId": "post_api_v1_objects_kind_batch",
+        "parameters": [
+          {
+            "description": "资源标识；record/hostname/tunnel/route 使用平台ID，其他 id 使用 Go 资源ID。",
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "certificates",
+                "issuer_accounts",
+                "deploy_accounts",
+                "deployments",
+                "monitors",
+                "schedules",
+                "optimizations",
+                "notification_channels",
+                "delegations",
+                "aliases",
+                "categories",
+                "proxy_profiles"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cookie 会话必须提交 auth 响应中的 csrf_token；Bearer 不需要。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/post_api_v1_objects_kind_batchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "failed": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "result": {
+                            "$ref": "#/components/schemas/JSONValue"
+                          },
+                          "status": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "result"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "succeeded": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "succeeded",
+                    "failed",
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "执行逐项管理批次成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: invalid_batch, invalid_json, invalid_operation, validation_failed。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "invalid_batch",
+              "invalid_json",
+              "invalid_operation",
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: csrf_failed, forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "csrf_failed",
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: conflict, resource_busy。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "conflict",
+              "resource_busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "执行逐项管理批次",
+        "tags": [
+          "objects"
+        ],
+        "x-authorization": "admin",
+        "x-chi-path": "/api/v1/objects/{kind}/batch",
+        "x-go-handler": "managementBatch"
       }
     },
     "/api/v1/objects/{kind}/{id}": {
@@ -18734,7 +21462,7 @@
     },
     "/api/v1/objects/{kind}/{id}/actions/{action}": {
       "post": {
-        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。按 kind 校验动作：证书 execute/renew/revoke/cancel；部署 execute/test；监控 execute/test；计划 execute/preview；优选 execute/test/quota；账户/通知/委托/代理 test。pause/resume 返回200 ResourceObject；计划preview返回200 {items:DateTime[]}；QQ通知 bind 返回200 {url,until}，绑定窗口10分钟。quota创建202 Job，job.result为OptimizationQuota。",
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。按 kind 校验动作：证书 execute/renew/revoke/cancel；部署 execute/test；监控 execute/test；计划 execute/preview；优选 execute/test/quota；账户/通知/委托/代理 test。pause/resume/reset 返回200 ResourceObject；计划preview返回200 {items:DateTime[]}；QQ通知 bind 返回200 {url,until}，绑定窗口10分钟。quota创建202 Job，job.result为OptimizationQuota。",
         "operationId": "post_api_v1_objects_kind_id_actions_action",
         "parameters": [
           {
@@ -18784,6 +21512,7 @@
                 "preview",
                 "pause",
                 "resume",
+                "reset",
                 "bind",
                 "quota"
               ],
@@ -18800,7 +21529,7 @@
             }
           },
           {
-            "description": "同用户+同键返回原任务，内容不同拒绝；执行动作支持，pause/resume/bind不创建任务。",
+            "description": "同用户+同键返回原任务，内容不同拒绝；执行动作支持，pause/resume/reset/bind不创建任务。",
             "in": "header",
             "name": "Idempotency-Key",
             "required": false,
@@ -18854,7 +21583,7 @@
                 }
               }
             },
-            "description": "pause/resume 返回 ResourceObject；preview 返回后续5次执行时刻；QQ bind 返回回调URL和绑定有效期。"
+            "description": "pause/resume/reset 返回 ResourceObject；preview 返回后续5次执行时刻；QQ bind 返回回调URL和绑定有效期。"
           },
           "202": {
             "content": {
@@ -18987,6 +21716,147 @@
         "x-authorization": "admin",
         "x-chi-path": "/api/v1/objects/{kind}/{id}/actions/{action}",
         "x-go-handler": "objectAction"
+      }
+    },
+    "/api/v1/optimizations/quotas": {
+      "get": {
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。优先读取 optimization 设置；未配置默认来源时查询任务中去重的预置来源（最多20个）。不创建任务，不返回密钥。",
+        "operationId": "get_api_v1_optimizations_quotas",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "failed": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "error": {
+                            "type": "string"
+                          },
+                          "result": {
+                            "$ref": "#/components/schemas/JSONObject"
+                          },
+                          "source_provider": {
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "failed"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "查询默认优选来源余额成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: conflict, source_unconfigured。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "conflict",
+              "source_unconfigured"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: too_many_sources。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "too_many_sources"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "查询默认优选来源余额",
+        "tags": [
+          "optimizations"
+        ],
+        "x-authorization": "admin",
+        "x-chi-path": "/api/v1/optimizations/quotas",
+        "x-go-handler": "optimizationQuotas"
       }
     },
     "/api/v1/providers": {
@@ -19143,7 +22013,7 @@
             }
           },
           {
-            "description": "同用户+同键返回原任务，内容不同拒绝；执行动作支持，pause/resume/bind不创建任务。",
+            "description": "同用户+同键返回原任务，内容不同拒绝；执行动作支持，pause/resume/reset/bind不创建任务。",
             "in": "header",
             "name": "Idempotency-Key",
             "required": false,
@@ -19274,6 +22144,177 @@
         "x-authorization": "dns-write",
         "x-chi-path": "/api/v1/record-batches",
         "x-go-handler": "recordBatch"
+      }
+    },
+    "/api/v1/record-changes/preview": {
+      "post": {
+        "description": "需要目标域名 dns:write 授权及 Bearer dns:write scope；独立域名会话可修改其授权域名。Cookie 写入需 CSRF/同源，远端写入受资源锁保护。",
+        "operationId": "post_api_v1_record_changes_preview",
+        "parameters": [
+          {
+            "description": "Cookie 会话必须提交 auth 响应中的 csrf_token；Bearer 不需要。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/post_api_v1_record_changes_previewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "domain_id": {
+                            "type": "string"
+                          },
+                          "domain_name": {
+                            "type": "string"
+                          },
+                          "error": {
+                            "type": "string"
+                          },
+                          "records": {
+                            "items": {
+                              "$ref": "#/components/schemas/DNSRecord"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "domain_id",
+                          "domain_name",
+                          "records"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "预览按主机名跨域名改值成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: invalid_batch, invalid_json, validation_failed。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "invalid_batch",
+              "invalid_json",
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: csrf_failed, forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "csrf_failed",
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: conflict, resource_busy。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "conflict",
+              "resource_busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "预览按主机名跨域名改值",
+        "tags": [
+          "record-changes"
+        ],
+        "x-authorization": "dns-write",
+        "x-chi-path": "/api/v1/record-changes/preview",
+        "x-go-handler": "previewRecordChange"
       }
     },
     "/api/v1/record-imports/preview": {
@@ -19839,6 +22880,334 @@
         "x-authorization": "public",
         "x-chi-path": "/api/v1/setup",
         "x-go-handler": "setup"
+      }
+    },
+    "/api/v1/system/update": {
+      "get": {
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。",
+        "operationId": "get_api_v1_system_update",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "current": {
+                      "type": "string"
+                    },
+                    "latest": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "package": {
+                      "type": "string"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "restart_required": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "current",
+                    "latest",
+                    "available",
+                    "restart_required",
+                    "platform",
+                    "notes",
+                    "package"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "检查可用版本成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: busy, conflict。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "busy",
+              "conflict"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: update_check_failed。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "update_check_failed"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "检查可用版本",
+        "tags": [
+          "system"
+        ],
+        "x-authorization": "admin",
+        "x-chi-path": "/api/v1/system/update",
+        "x-go-handler": "checkUpdate"
+      },
+      "post": {
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。",
+        "operationId": "post_api_v1_system_update",
+        "parameters": [
+          {
+            "description": "Cookie 会话必须提交 auth 响应中的 csrf_token；Bearer 不需要。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/post_api_v1_system_updateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "current": {
+                      "type": "string"
+                    },
+                    "latest": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "package": {
+                      "type": "string"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "restart_required": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "current",
+                    "latest",
+                    "available",
+                    "restart_required",
+                    "platform",
+                    "notes",
+                    "package"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "验证并安装新版本成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: invalid_json, validation_failed。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "invalid_json",
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: csrf_failed, forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "csrf_failed",
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: busy, conflict, resource_busy, version_changed。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "busy",
+              "conflict",
+              "resource_busy",
+              "version_changed"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: update_check_failed, update_failed。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "update_check_failed",
+              "update_failed"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "验证并安装新版本",
+        "tags": [
+          "system"
+        ],
+        "x-authorization": "admin",
+        "x-chi-path": "/api/v1/system/update",
+        "x-go-handler": "installUpdate"
       }
     },
     "/api/v1/tokens": {
@@ -20987,6 +24356,151 @@
         "x-go-handler": "setGrants"
       }
     },
+    "/api/v1/users/{id}/password": {
+      "post": {
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。管理员操作；新密码12至72字节；在事务内撤销 sessions/api_tokens 并写审计，保留 TOTP。",
+        "operationId": "post_api_v1_users_id_password",
+        "parameters": [
+          {
+            "description": "资源标识；record/hostname/tunnel/route 使用平台ID，其他 id 使用 Go 资源ID。",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cookie 会话必须提交 auth 响应中的 csrf_token；Bearer 不需要。",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/post_api_v1_users_id_passwordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OK"
+                }
+              }
+            },
+            "description": "重置用户密码并撤销其会话和凭据成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: invalid_json, validation_failed, weak_password。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "invalid_json",
+              "validation_failed",
+              "weak_password"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: unauthorized。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "unauthorized"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: csrf_failed, forbidden。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "csrf_failed",
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: not_found。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: conflict, resource_busy。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "conflict",
+              "resource_busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "可能的错误码: internal_error。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "x-error-codes": [
+              "internal_error"
+            ]
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "重置用户密码并撤销其会话和凭据",
+        "tags": [
+          "users"
+        ],
+        "x-authorization": "admin",
+        "x-chi-path": "/api/v1/users/{id}/password",
+        "x-go-handler": "resetUserPassword"
+      }
+    },
     "/cron": {
       "get": {
         "description": "key 查询参数，仅旧 cron_type=1且正确key时调度；返回 success!/未开启当前方式/访问密钥错误，任务副作用由worker执行。",
@@ -21268,6 +24782,154 @@
         "x-authorization": "public",
         "x-chi-path": "/health/ready",
         "x-go-handler": "healthReady"
+      }
+    },
+    "/mcp": {
+      "post": {
+        "description": "使用 Bearer PAT，按凭据范围筛选工具。JSON-RPC 2.0 单条或批量请求。",
+        "operationId": "post_mcp",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/post_mcpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "error": {
+                          "$ref": "#/components/schemas/JSONValue"
+                        },
+                        "id": {
+                          "$ref": "#/components/schemas/JSONValue"
+                        },
+                        "jsonrpc": {
+                          "enum": [
+                            "2.0"
+                          ],
+                          "type": "string"
+                        },
+                        "result": {
+                          "$ref": "#/components/schemas/JSONValue"
+                        }
+                      },
+                      "required": [
+                        "jsonrpc",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "error": {
+                            "$ref": "#/components/schemas/JSONValue"
+                          },
+                          "id": {
+                            "$ref": "#/components/schemas/JSONValue"
+                          },
+                          "jsonrpc": {
+                            "enum": [
+                              "2.0"
+                            ],
+                            "type": "string"
+                          },
+                          "result": {
+                            "$ref": "#/components/schemas/JSONValue"
+                          }
+                        },
+                        "required": [
+                          "jsonrpc",
+                          "id"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "调用 MCP 工具成功"
+          },
+          "202": {
+            "description": "已接收通知"
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "旧回调/定时入口失败时返回文本；详情见该操作说明。"
+          },
+          "401": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "旧回调/定时入口失败时返回文本；详情见该操作说明。"
+          },
+          "403": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "旧回调/定时入口失败时返回文本；详情见该操作说明。"
+          },
+          "409": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "旧回调/定时入口失败时返回文本；详情见该操作说明。"
+          },
+          "503": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "旧回调/定时入口失败时返回文本；详情见该操作说明。"
+          }
+        },
+        "security": [
+          {
+            "bearerToken": []
+          }
+        ],
+        "summary": "调用 MCP 工具",
+        "tags": [
+          "legacy"
+        ],
+        "x-authorization": "mcp",
+        "x-chi-path": "/mcp",
+        "x-go-handler": "mcp"
       }
     },
     "/optimizeip/status": {
@@ -21780,5 +25442,5 @@
       "url": "/"
     }
   ],
-  "x-route-count": 114
+  "x-route-count": 127
 }

@@ -174,7 +174,7 @@ func (r *Runner) recordBatch(ctx context.Context, j store.Job) (any, error) {
 	}
 	failed, unknown, success := 0, 0, 0
 	for dIndex, id := range payload.DomainIDs {
-		_, provider, err := r.provider(ctx, p, id, "dns:write")
+		domain, provider, err := r.provider(ctx, p, id, "dns:write")
 		if err != nil {
 			return nil, err
 		}
@@ -203,22 +203,34 @@ func (r *Runner) recordBatch(ctx context.Context, j store.Job) (any, error) {
 				return nil, err
 			}
 			var result dns.Record
-			switch payload.Operation {
-			case "create":
-				err = dns.ValidateRecord(record, "example.invalid")
-				if err == nil {
-					result, err = provider.CreateRecord(ctx, record)
+			err = nil
+			if record.Version != "" && payload.Operation != "create" {
+				var observed dns.Record
+				observed, err = provider.GetRecord(ctx, record.ID)
+				if err == nil && dns.RecordVersion(observed) != record.Version {
+					err = dns.ErrConflict
 				}
-			case "update":
-				result, err = provider.UpdateRecord(ctx, record.ID, record)
-			case "delete":
-				err = provider.DeleteRecord(ctx, record.ID)
-			case "enable", "disable":
-				err = provider.SetStatus(ctx, record.ID, payload.Operation == "enable")
-			case "remark":
-				err = provider.SetRemark(ctx, record.ID, record.Remark)
-			default:
-				err = errors.New("invalid record batch operation")
+			}
+			if err == nil {
+				switch payload.Operation {
+				case "create":
+					err = dns.ValidateProviderRecord(record, domain.ASCIIName, provider.Descriptor().Capabilities)
+					if err == nil {
+						result, err = provider.CreateRecord(ctx, record)
+					}
+				case "update":
+					if err = dns.ValidateProviderRecord(record, domain.ASCIIName, provider.Descriptor().Capabilities); err == nil {
+						result, err = provider.UpdateRecord(ctx, record.ID, record)
+					}
+				case "delete":
+					err = provider.DeleteRecord(ctx, record.ID)
+				case "enable", "disable":
+					err = provider.SetStatus(ctx, record.ID, payload.Operation == "enable")
+				case "remark":
+					err = provider.SetRemark(ctx, record.ID, record.Remark)
+				default:
+					err = errors.New("invalid record batch operation")
+				}
 			}
 			state := "succeeded"
 			message := ""
@@ -260,6 +272,7 @@ type ScheduleData struct {
 	Operation string     `json:"operation"`
 	Record    dns.Record `json:"record"`
 	Schedule  Schedule   `json:"schedule"`
+	ProxyMode string     `json:"proxy_mode,omitempty"`
 }
 
 func (r *Runner) schedule(ctx context.Context, j store.Job) (any, error) {
@@ -307,7 +320,27 @@ func (r *Runner) schedule(ctx context.Context, j store.Job) (any, error) {
 		if d.Record.TTL > 0 {
 			record.TTL = d.Record.TTL
 		}
-		record.Proxied = d.Record.Proxied
+		// A missing proxy choice must retain the observed mode. Older saved
+		// configurations with an explicit record.proxied remain compatible.
+		var proxyFields struct {
+			Record struct {
+				Proxied *bool `json:"proxied"`
+			} `json:"record"`
+		}
+		json.Unmarshal(o.Data, &proxyFields)
+		switch d.ProxyMode {
+		case "on":
+			record.Proxied = true
+		case "off":
+			record.Proxied = false
+		case "keep":
+		case "":
+			if proxyFields.Record.Proxied != nil {
+				record.Proxied = *proxyFields.Record.Proxied
+			}
+		default:
+			return nil, errors.New("invalid proxy mode")
+		}
 		if len(d.Record.Values) > 0 {
 			record.Values = d.Record.Values
 			record.Value = d.Record.Values[0]
@@ -350,6 +383,7 @@ type MonitorData struct {
 	State              MonitorState `json:"state"`
 }
 type MonitorState struct {
+	RunCount              int64       `json:"run_count"`
 	Healthy               *bool       `json:"healthy"`
 	ConsecutiveFailures   int         `json:"consecutive_failures"`
 	ConsecutiveRecoveries int         `json:"consecutive_recoveries"`
@@ -412,6 +446,7 @@ func (r *Runner) monitor(ctx context.Context, j store.Job) (any, error) {
 		d.Recoveries = 3
 	}
 	d.State.LastProbe = result
+	d.State.RunCount++
 	shouldSwitch := d.State.Switched
 	var event any
 	eventKey := ""
@@ -498,9 +533,8 @@ func (r *Runner) monitor(ctx context.Context, j store.Job) (any, error) {
 		d.State.Observed = d.State.Desired
 		d.State.LastSwitch = time.Now().UTC()
 		eventKey = "monitor:" + o.ID + ":" + j.ID
-		event = notifications.Message{Title: "DNS容灾状态发生切换", Body: map[bool]string{true: "记录已切换到备用状态。", false: "记录已恢复主状态。"}[shouldSwitch], Event: map[bool]string{true: "monitor.alert", false: "monitor.recovered"}[shouldSwitch], ResourceID: o.ID, Data: map[string]any{"switched": shouldSwitch, "domain_id": o.DomainID, "job_id": j.ID}}
+		event = notifications.Message{Title: "DNS容灾状态发生切换", Body: map[bool]string{true: "记录已切换到备用状态。", false: "记录已恢复主状态。"}[shouldSwitch], Event: map[bool]string{true: "monitor.failure", false: "monitor.recovery"}[shouldSwitch], ResourceID: o.ID, Data: map[string]any{"switched": shouldSwitch, "domain_id": o.DomainID, "job_id": j.ID}}
 		r.Store.AddJobEvent(ctx, j, "info", "容灾状态发生切换", map[string]any{"switched": shouldSwitch})
-		r.Store.Audit(ctx, j.OwnerID, "monitor.switch", "monitor", o.ID, o.DomainID, "", map[string]any{"switched": shouldSwitch, "job_id": j.ID})
 	}
 	if _, err = r.Store.SaveObjectRuntime(ctx, o, j, map[string]any{"state": d.State, "record_id": d.RecordID}, eventKey, event); err != nil {
 		return nil, err

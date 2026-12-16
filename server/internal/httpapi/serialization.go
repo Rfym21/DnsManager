@@ -17,7 +17,7 @@ func (a *API) serializeMutation(next http.Handler) http.Handler {
 		keys := []string{}
 		path := strings.TrimPrefix(r.URL.Path, "/api/v1/")
 		id := chi.URLParam(r, "id")
-		if strings.HasPrefix(path, "objects/") || strings.HasPrefix(path, "domains") || strings.HasPrefix(path, "accounts") || path == "record-batches" {
+		if (strings.HasPrefix(path, "objects/") && !strings.HasSuffix(path, "/batch")) || strings.HasPrefix(path, "certificates/") || strings.HasPrefix(path, "domains") || strings.HasPrefix(path, "accounts") || path == "record-batches" {
 			keys = append(keys, "resource-catalog")
 		}
 		switch {
@@ -30,7 +30,7 @@ func (a *API) serializeMutation(next http.Handler) http.Handler {
 			}
 		case strings.HasPrefix(path, "accounts/"):
 			keys = append(keys, "dns-account:"+id)
-		case strings.HasPrefix(path, "objects/") && id != "":
+		case (strings.HasPrefix(path, "objects/") || strings.HasPrefix(path, "certificates/")) && id != "":
 			keys = append(keys, "object:"+id)
 		}
 		release, err := a.Store.LockResources(r.Context(), keys)

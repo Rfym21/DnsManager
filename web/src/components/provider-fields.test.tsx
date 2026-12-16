@@ -10,3 +10,19 @@ describe('provider conditional forms',()=>{
 });
 
  it('supports negated cloud deployment target conditions',()=>{const field:FieldSpec={name:'domain',label:'部署域名',visible_when:[[{field:'product',equals:'upload',not:true},{field:'product',equals:'clb',not:true}]]};expect(fieldVisible(field,{product:'cdn'})).toBe(true);expect(fieldVisible(field,{product:'upload'})).toBe(false);expect(fieldVisible(field,{product:'clb'})).toBe(false);});
+
+it('edits and deduplicates deployment tags and loads existing multiline values',()=>{
+ const change=vi.fn();
+ const fields=[{name:'domains',type:'tags',label:'域名列表',required:true}];
+ const view=render(<ProviderFields fields={fields} value={{domains:'a.test\nb.test'}} onChange={change}/>);
+ const input=screen.getByLabelText('域名列表');
+ fireEvent.paste(input,{clipboardData:{getData:()=> 'a.test，c.test;d.test\nc.test'}});
+ expect(change).toHaveBeenLastCalledWith({domains:'a.test,b.test,c.test,d.test'});
+ view.rerender(<ProviderFields fields={fields} value={{domains:'a.test,b.test,c.test,d.test'}} onChange={change}/>);
+ fireEvent.click(screen.getByLabelText('编辑 b.test'));
+ fireEvent.change(input,{target:{value:'new.test'}});
+ fireEvent.keyDown(input,{key:'Enter'});
+ expect(change).toHaveBeenLastCalledWith({domains:'a.test,new.test,c.test,d.test'});
+ fireEvent.click(screen.getByLabelText('移除 d.test'));
+ expect(change).toHaveBeenLastCalledWith({domains:'a.test,b.test,c.test'});
+});

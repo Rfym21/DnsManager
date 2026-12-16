@@ -18,15 +18,31 @@ func parameters(route Route, origin string, sources map[string]handlerSource) []
 			schema = enumeration(objectKinds...)
 		}
 		if name == "action" {
-			schema = enumeration("execute", "renew", "revoke", "cancel", "test", "preview", "pause", "resume", "bind", "quota")
+			schema = enumeration("execute", "renew", "revoke", "cancel", "test", "preview", "pause", "resume", "reset", "bind", "quota")
 		}
 		params = append(params, map[string]any{"in": "path", "name": name, "required": true, "schema": schema, "description": "资源标识；record/hostname/tunnel/route 使用平台ID，其他 id 使用 Go 资源ID。"})
 	}
 	queries := map[string]Schema{}
+	if origin == "domains" || origin == "objects" || origin == "jobs" || origin == "audit" || origin == "monitorHistory" {
+		for _, key := range []string{"page", "page_size", "search", "domain_id", "account_id", "category", "expiry_status", "active", "status", "provider", "sort", "order", "actor_id", "resource_id", "action", "from", "to", "outcome"} {
+			queries[key] = scalar("string")
+		}
+	}
+	if origin == "objects" {
+		for _, key := range []string{"id", "certificate_id", "certificate_domain", "source_provider", "statuses", "healthy", "job_state", "schedule_type", "expires_within", "search_field", "remark", "mode"} {
+			queries[key] = scalar("string")
+		}
+	}
+	if origin == "accounts" || origin == "audit" || origin == "monitorHistory" {
+		for _, key := range []string{"search", "page", "page_size", "offset", "domain_name"} {
+			queries[key] = scalar("string")
+		}
+	}
+
 	for _, name := range sources[origin].Queries {
 		queries[name] = scalar("string")
 	}
-	if origin == "records" || origin == "recordLogs" || origin == "recordWeights" {
+	if origin == "records" || origin == "recordLogs" || origin == "recordWeights" || origin == "recordExport" {
 		for _, name := range []string{"page", "page_size", "search", "name", "value", "type", "line", "enabled", "sort", "order", "group_id"} {
 			queries[name] = scalar("string")
 		}
@@ -69,7 +85,7 @@ func parameters(route Route, origin string, sources map[string]handlerSource) []
 		params = append(params, map[string]any{"in": "header", "name": "X-CSRF-Token", "required": false, "schema": scalar("string"), "description": "Cookie 会话必须提交 auth 响应中的 csrf_token；Bearer 不需要。"})
 	}
 	if origin == "recordBatch" || origin == "objectAction" {
-		params = append(params, map[string]any{"in": "header", "name": "Idempotency-Key", "required": false, "schema": Schema{"type": "string", "maxLength": 128}, "description": "同用户+同键返回原任务，内容不同拒绝；执行动作支持，pause/resume/bind不创建任务。"})
+		params = append(params, map[string]any{"in": "header", "name": "Idempotency-Key", "required": false, "schema": Schema{"type": "string", "maxLength": 128}, "description": "同用户+同键返回原任务，内容不同拒绝；执行动作支持，pause/resume/reset/bind不创建任务。"})
 	}
 	if origin == "jobEvents" {
 		params = append(params, map[string]any{"in": "header", "name": "Last-Event-ID", "required": false, "schema": scalar("string")})

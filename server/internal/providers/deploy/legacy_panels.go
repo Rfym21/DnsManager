@@ -232,44 +232,35 @@ func (p *legacyPanelProvider) Deploy(ctx context.Context, chain, key string, tar
 			return errors.New("AMH certificate installation failed")
 		})
 	case "kangle", "kangleadmin":
-		if p.kind == "kangleadmin" {
-			if target.Config["name"] == "" {
-				return info, errors.New("Kangle website user is required")
+		base := strings.TrimRight(p.cfg["path"], "/")
+		if base == "" {
+			base = "/admin"
+		}
+		if p.kind == "kangleadmin" && target.Config["target"] == "1" {
+			return info, q.installKangle(ctx, base+"/index.php?c=security&a=ssl", url.Values{"crt": {chain}, "key": {key}})
+		}
+		if p.kind == "kangle" {
+			return q.installVhost(ctx, chain, key, target, info)
+		}
+		// Each website gets its own cookie jar, including after a failed deployment.
+		first := true
+		return batch(ctx, kangleTags(target.Config["name"]), info, func(user string) error {
+			if !first {
+				q, e = p.login(ctx)
+				if e != nil {
+					return e
+				}
 			}
-			base := strings.TrimRight(p.cfg["path"], "/")
-			if base == "" {
-				base = "/admin"
-			}
-			res, e := q.page(ctx, http.MethodGet, base+"/index.php?"+url.Values{"c": {"vhost"}, "a": {"impLogin"}, "name": {target.Config["name"]}}.Encode(), nil, nil)
-			if e != nil {
-				return info, e
+			first = false
+			res, err := q.page(ctx, http.MethodGet, base+"/index.php?"+url.Values{"c": {"vhost"}, "a": {"impLogin"}, "name": {user}}.Encode(), nil, nil)
+			if err != nil {
+				return err
 			}
 			if res.code != 302 {
-				return info, errors.New("Kangle website impersonation failed")
+				return errors.New("Kangle website login failed")
 			}
-		}
-		if _, e = q.page(ctx, http.MethodGet, "/vhost/", nil, nil); e != nil {
-			return info, e
-		}
-		domains := []string{"account"}
-		if target.Config["type"] == "1" {
-			domains = splitLines(target.Config["domains"])
-		}
-		return batch(ctx, domains, info, func(domain string) error {
-			path := "/vhost/?c=ssl&a=ssl"
-			values := url.Values{"certificate": {chain}, "certificate_key": {key}}
-			if domain != "account" {
-				path = "/vhost/?c=ssl&a=domainSsl"
-				values.Set("domain", domain)
-			}
-			res, e := q.page(ctx, http.MethodPost, path, values, nil)
-			if e != nil {
-				return e
-			}
-			if res.code/100 == 2 && strings.Contains(res.body, "成功") {
-				return nil
-			}
-			return errors.New("Kangle SSL installation failed")
+			_, err = q.installVhost(ctx, chain, key, target, Info{})
+			return err
 		})
 	case "upyun":
 		if ec, ok := private.(*ecdsa.PrivateKey); ok {
@@ -449,5 +440,40 @@ func (p *btwafProvider) Deploy(ctx context.Context, chain, key string, target Ta
 			return e
 		}
 		return errors.New("BT WAF website not found")
+	})
+}
+
+func kangleTags(value string) []string {
+	var result []string
+	seen := map[string]bool{}
+	for _, tag := range strings.FieldsFunc(value, func(r rune) bool { return strings.ContainsRune(",，;；\n\r\t ", r) }) {
+		if !seen[tag] {
+			seen[tag] = true
+			result = append(result, tag)
+		}
+	}
+	return result
+}
+func (q *httpProvider) installKangle(ctx context.Context, path string, values url.Values) error {
+	res, err := q.page(ctx, http.MethodPost, path, values, nil)
+	if err != nil {
+		return err
+	}
+	if res.code/100 == 2 && strings.Contains(res.body, "成功") {
+		return nil
+	}
+	return errors.New("Kangle SSL installation failed")
+}
+func (q *httpProvider) installVhost(ctx context.Context, chain, key string, target Target, info Info) (Info, error) {
+	if _, err := q.page(ctx, http.MethodGet, "/vhost/", nil, nil); err != nil {
+		return info, err
+	}
+	values := url.Values{"certificate": {chain}, "certificate_key": {key}}
+	if target.Config["type"] != "1" {
+		return info, q.installKangle(ctx, "/vhost/?c=ssl&a=ssl", values)
+	}
+	return batch(ctx, kangleTags(target.Config["domains"]), info, func(domain string) error {
+		values.Set("domain", domain)
+		return q.installKangle(ctx, "/vhost/?c=ssl&a=domainSsl", values)
 	})
 }

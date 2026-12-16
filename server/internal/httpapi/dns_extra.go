@@ -1,9 +1,6 @@
 package httpapi
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -27,12 +24,7 @@ func recordListOptions(r *http.Request) dns.ListOptions {
 	}
 	return o
 }
-func recordVersion(r dns.Record) string {
-	r.Version = ""
-	b, _ := json.Marshal(r)
-	hash := sha256.Sum256(b)
-	return hex.EncodeToString(hash[:])
-}
+func recordVersion(r dns.Record) string { return dns.RecordVersion(r) }
 func (a *API) providerError(w http.ResponseWriter, r *http.Request, err error) {
 	var remote *dns.RemoteError
 	if errors.As(err, &remote) && remote.UnknownResult {

@@ -76,6 +76,17 @@ func TestQQChannelBindingConsumesWindowAndRepliesFromOutbox(t *testing.T) {
 		a.Router.ServeHTTP(w, r)
 		return w
 	}
+	for _, test := range []struct {
+		stamp, token string
+		expected     int
+	}{
+		{"123", strings.Repeat("a", 256), 200}, {"12a", "hello", 400}, {"123", "a[b", 400}, {"123", "{", 400}, {"123", strings.Repeat("a", 257), 400},
+	} {
+		challenge, _ := json.Marshal(map[string]any{"op": 13, "d": map[string]string{"event_ts": test.stamp, "plain_token": test.token}})
+		if w := request(string(challenge), ""); w.Code != test.expected {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
 	if response := request(body, "bad"); response.Code != http.StatusUnauthorized {
 		t.Fatal("unsigned callback accepted")
 	}

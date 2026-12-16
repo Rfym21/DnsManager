@@ -158,6 +158,9 @@ func (c *cloudflare) ListRecords(ctx context.Context, o ListOptions) (RecordPage
 	return RecordPage{Total: integer(obj(res, "result_info"), "total_count"), Rows: rows}, nil
 }
 func (c *cloudflare) GetRecord(ctx context.Context, id string) (Record, error) {
+	if !safeRecordID.MatchString(id) {
+		return Record{}, ErrNotFound
+	}
 	res, err := c.request(ctx, "GET", c.recordPath(id), nil, nil)
 	if err != nil {
 		return Record{}, err
@@ -245,13 +248,22 @@ func (c *cloudflare) CreateRecord(ctx context.Context, r Record) (Record, error)
 	return c.write(ctx, "POST", "", r)
 }
 func (c *cloudflare) UpdateRecord(ctx context.Context, id string, r Record) (Record, error) {
+	if !safeRecordID.MatchString(id) {
+		return Record{}, ErrNotFound
+	}
 	return c.write(ctx, "PATCH", id, r)
 }
 func (c *cloudflare) DeleteRecord(ctx context.Context, id string) error {
+	if !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	_, err := c.request(ctx, "DELETE", c.recordPath(id), nil, nil)
 	return err
 }
 func (c *cloudflare) SetStatus(ctx context.Context, id string, enabled bool) error {
+	if !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	r, err := c.GetRecord(ctx, id)
 	if err != nil {
 		return err
@@ -262,6 +274,9 @@ func (c *cloudflare) SetStatus(ctx context.Context, id string, enabled bool) err
 	return err
 }
 func (c *cloudflare) SetRemark(ctx context.Context, id, remark string) error {
+	if !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	_, err := c.request(ctx, "PATCH", c.recordPath(id), nil, map[string]string{"comment": remark})
 	return err
 }

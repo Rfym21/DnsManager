@@ -16,6 +16,18 @@ func validateSetting(name string, raw json.RawMessage) error {
 		return errors.New("设置必须为 JSON 对象")
 	}
 	switch name {
+	case "optimization":
+		var d struct {
+			SourceProvider string            `json:"source_provider"`
+			SourceConfig   map[string]string `json:"source_config"`
+			SourceURL      string            `json:"source_url"`
+		}
+		if json.Unmarshal(raw, &d) != nil {
+			return errors.New("优选来源配置格式不正确")
+		}
+		if d.SourceProvider != "" && d.SourceProvider != "wetest" && d.SourceProvider != "hostmonit" && d.SourceProvider != "xingpingcn" {
+			return errors.New("默认来源须为 wetest、hostmonit 或 xingpingcn")
+		}
 	case "site":
 		if v, ok := fields["certificate_renew_before_days"]; ok {
 			var n int

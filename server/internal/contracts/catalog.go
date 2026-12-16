@@ -32,6 +32,7 @@ func catalog(r *registry) {
 	r.register("ProviderDomain", dns.Domain{})
 	r.register("DNSProvider", dns.Descriptor{})
 	r.register("CertificateProvider", certprovider.Descriptor{})
+	r.Schemas["CertificateProvider"]["properties"].(map[string]Schema)["key_sizes"] = object(map[string]Schema{"rsa": array(scalar("integer")), "ecdsa": array(scalar("integer"))}, "rsa", "ecdsa")
 	r.register("DeployProvider", deployprovider.Descriptor{})
 	for name, category := range map[string]string{"CertificateProvider": "cert", "DeployProvider": "deploy"} {
 		r.Schemas[name]["properties"].(map[string]Schema)["category"] = Schema{"const": category, "type": "string"}
@@ -101,7 +102,7 @@ func objectSchemas(r *registry) {
 		"issuer_accounts": {"provider", "config"}, "deploy_accounts": {"provider", "config"},
 		"deployments":           {"account_id", "certificate_id", "target", "auto_deploy", "window", "retry_policy"},
 		"monitors":              {"record_id", "name", "probe", "target", "port", "timeout_seconds", "tls_verify", "host", "expected_status", "expected_body", "connect_ip", "proxy_url", "proxy", "frequency_seconds", "failures", "recoveries", "mode", "main_value", "backup_value", "proxied", "condition_ids", "condition_threshold"},
-		"schedules":             {"record_id", "operation", "record", "schedule"},
+		"schedules":             {"record_id", "operation", "record", "schedule", "proxy_mode"},
 		"optimizations":         {"source_url", "source_provider", "source_config", "ip_types", "line_mode", "ip_type", "record_names", "line", "ttl", "record_count", "interval_seconds"},
 		"notification_channels": {"provider", "config", "events"}, "delegations": {"domain", "target", "account_domain_id"}, "aliases": {"alias", "domain_id"}, "categories": {"name", "remark"}, "proxy_profiles": {"url", "test_url"},
 	}
@@ -201,10 +202,11 @@ func settingsSchemas(r *registry) {
 	r.Schemas["NetworkSettings"] = object(map[string]Schema{"proxy_url": described(scalar("string"), "Credential-bearing proxy URL; blank update preserves saved value and reads redact it."), "timeout_seconds": described(scalar("integer"), "Reserved persisted field; runtime providers currently apply their own timeouts.")})
 	r.Schemas["SecuritySettings"] = object(map[string]Schema{"login_captcha": scalar("boolean")})
 	r.Schemas["RetentionSettings"] = object(map[string]Schema{"audit_days": Schema{"type": "integer", "minimum": 7, "maximum": 3650}, "job_days": Schema{"type": "integer", "minimum": 7, "maximum": 3650}})
+	r.Schemas["OptimizationSettings"] = object(map[string]Schema{"source_provider": enumeration("", "wetest", "hostmonit", "xingpingcn"), "source_config": dict(scalar("string")), "source_url": scalar("string")})
 	r.Schemas["DeploymentSecuritySettings"] = object(map[string]Schema{"allowed_directories": array(scalar("string")), "remote_allowed_directories": array(scalar("string")), "allow_trusted_hooks": scalar("boolean"), "hook_timeout_seconds": described(scalar("integer"), "Reserved persisted field; trusted hooks currently use the implementation timeout.")})
 	for _, name := range []string{"SiteSettings", "NetworkSettings", "SecuritySettings", "RetentionSettings", "DeploymentSecuritySettings"} {
 		r.Schemas[name]["additionalProperties"] = ref("JSONValue")
 	}
-	r.Schemas["SettingsItems"] = object(map[string]Schema{"site": ref("SiteSettings"), "network": ref("NetworkSettings"), "security": ref("SecuritySettings"), "retention": ref("RetentionSettings"), "deployment_security": ref("DeploymentSecuritySettings")})
+	r.Schemas["SettingsItems"] = object(map[string]Schema{"site": ref("SiteSettings"), "network": ref("NetworkSettings"), "security": ref("SecuritySettings"), "retention": ref("RetentionSettings"), "deployment_security": ref("DeploymentSecuritySettings"), "optimization": ref("OptimizationSettings")})
 	r.Schemas["Settings"] = object(map[string]Schema{"items": ref("SettingsItems")}, "items")
 }

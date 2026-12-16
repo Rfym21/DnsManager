@@ -69,6 +69,8 @@ func checkDeploymentWireAuth(t *testing.T, kind string, cfg map[string]string, r
 		check("Authorization", "APIKey "+cfg["apikey"])
 	case "cachefly":
 		check("x-cf-authorization", "Bearer "+cfg["apikey"])
+	case "samwaf":
+		check("X-API-Key", cfg["api_key"])
 	case "axisnow":
 		check("Authorization", "Bearer "+cfg["token"])
 	case "rainyun":

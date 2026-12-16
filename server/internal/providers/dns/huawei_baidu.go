@@ -158,6 +158,9 @@ func (c *cloudREST) ListRecords(ctx context.Context, o ListOptions) (RecordPage,
 	return RecordPage{Total: integer(obj(out, "metadata"), "total_count"), Rows: rows}, nil
 }
 func (c *cloudREST) GetRecord(ctx context.Context, id string) (Record, error) {
+	if !safeRecordID.MatchString(id) {
+		return Record{}, ErrNotFound
+	}
 	path := c.path() + "/" + pathID(id)
 	var q url.Values
 	if c.kind == "baidu" {
@@ -176,10 +179,13 @@ func (c *cloudREST) GetRecord(ctx context.Context, id string) (Record, error) {
 		}
 		return Record{}, ErrNotFound
 	}
-	if str(out, "id") == "" {
+	if str(out, "id") != id || (str(out, "zone_id") != "" && str(out, "zone_id") != c.zoneID) {
 		return Record{}, ErrNotFound
 	}
-	if str(out, "id") == "" || str(out, "type") == "" {
+	if zone := str(out, "zone_name"); zone != "" && !strings.EqualFold(strings.TrimSuffix(zone, "."), strings.TrimSuffix(c.zoneName, ".")) {
+		return Record{}, ErrNotFound
+	}
+	if str(out, "type") == "" {
 		return Record{}, responseError(c.kind, 200, false, "missing Huawei record detail")
 	}
 	return c.normalize(out), nil
@@ -300,9 +306,15 @@ func (c *cloudREST) CreateRecord(ctx context.Context, r Record) (Record, error) 
 	return c.write(ctx, "", r)
 }
 func (c *cloudREST) UpdateRecord(ctx context.Context, id string, r Record) (Record, error) {
+	if !safeRecordID.MatchString(id) {
+		return Record{}, ErrNotFound
+	}
 	return c.write(ctx, id, r)
 }
 func (c *cloudREST) DeleteRecord(ctx context.Context, id string) error {
+	if !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	var q url.Values
 	if c.kind == "baidu" {
 		q = url.Values{"clientToken": {nonce()}}
@@ -311,10 +323,16 @@ func (c *cloudREST) DeleteRecord(ctx context.Context, id string) error {
 	return err
 }
 func (c *cloudREST) SetStatus(ctx context.Context, id string, on bool) error {
+	if !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	path := c.path() + "/" + pathID(id)
 	var q url.Values
 	var p any
 	if c.kind == "huawei" {
+		if _, err := c.GetRecord(ctx, id); err != nil {
+			return err
+		}
 		path = "/v2.1/recordsets/" + pathID(id) + "/statuses/set"
 		p = map[string]any{"status": map[bool]string{true: "ENABLE", false: "DISABLE"}[on]}
 	} else {
@@ -324,6 +342,9 @@ func (c *cloudREST) SetStatus(ctx context.Context, id string, on bool) error {
 	return err
 }
 func (c *cloudREST) SetRemark(ctx context.Context, id, remark string) error {
+	if !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	r, err := c.GetRecord(ctx, id)
 	if err != nil {
 		return err

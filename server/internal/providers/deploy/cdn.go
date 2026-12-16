@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"net/http"
 	"net/url"
@@ -176,25 +177,31 @@ func (p *cdnProvider) Deploy(ctx context.Context, chain, key string, target Targ
 		}
 		return info, nil
 	case "axisnow":
-		body := map[string]any{"name": name, "certificate": chain, "private_key": key}
-		if id == "" {
-			id = text(info["uuid"])
+		if previous := text(info["uuid"]); previous != "" {
+			id = previous
 		}
+		fingerprint := sha256hex(leaf.Raw)
 		if id != "" {
-			_, e = p.call(ctx, http.MethodPut, "/client/v1/certificates/"+url.PathEscape(id), body, h)
-		} else {
-			body["type"] = "upload"
-			v, err := p.call(ctx, http.MethodPost, "/client/v1/certificates", body, h)
-			if err != nil {
-				return info, err
+			existing, err := p.call(ctx, http.MethodGet, "/client/v1/certificates/"+url.PathEscape(id), nil, h)
+			if err == nil {
+				block, _ := pem.Decode([]byte(text(obj(existing)["certificate"])))
+				if block != nil && sha256hex(block.Bytes) == fingerprint {
+					info["uuid"], info["fingerprint"] = id, fingerprint
+					return info, nil
+				}
 			}
-			id = text(obj(v)["uuid"])
-			if id == "" {
-				return info, errors.New("AxisNow upload returned no UUID")
-			}
-			info["uuid"] = id
-			return info, persist(ctx, p.opts, info)
 		}
+		body := map[string]any{"name": name, "certificate": chain, "private_key": key, "type": "upload"}
+		v, err := p.call(ctx, http.MethodPost, "/client/v1/certificates", body, h)
+		if err != nil {
+			return info, err
+		}
+		uuid, _ := obj(v)["uuid"].(string)
+		if strings.TrimSpace(uuid) == "" {
+			return info, errors.New("AxisNow upload returned no UUID")
+		}
+		info["uuid"], info["fingerprint"] = uuid, fingerprint
+		return info, persist(ctx, p.opts, info)
 	case "baishan":
 		if id == "" {
 			return info, errors.New("Baishan certificate ID is required")

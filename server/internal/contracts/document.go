@@ -69,6 +69,9 @@ func Document(root string) (map[string]any, error) {
 		security := []map[string][]string{}
 		if !spec.Public {
 			security = append(security, map[string][]string{"sessionCookie": {}}, map[string][]string{"bearerToken": {}})
+			if spec.Authority == "mcp" {
+				security = security[1:]
+			}
 			if spec.Authority == "personal" {
 				security = security[:1]
 			}
@@ -77,6 +80,9 @@ func Document(root string) (map[string]any, error) {
 			security = []map[string][]string{{"legacyDigest": {}}}
 		}
 		responses := map[string]any{spec.Status: map[string]any{"description": spec.Summary + "成功", "content": map[string]any{spec.ResponseType: map[string]any{"schema": spec.Response}}}}
+		if route.Handler == "mcp" {
+			responses["202"] = map[string]any{"description": "已接收通知"}
+		}
 		if route.Method == "HEAD" {
 			responses[spec.Status] = map[string]any{"description": "数据库连接正常；HEAD 不返回响应体。"}
 		}
@@ -106,7 +112,7 @@ func Document(root string) (map[string]any, error) {
 				responses[status] = map[string]any{"description": "可能的错误码: " + strings.Join(codes, ", ") + "。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。", "content": map[string]any{"application/json": map[string]any{"schema": ref("Error")}}, "x-error-codes": codes}
 			}
 			if route.Handler == "objectAction" {
-				responses["200"] = map[string]any{"description": "pause/resume 返回 ResourceObject；preview 返回后续5次执行时刻；QQ bind 返回回调URL和绑定有效期。", "content": map[string]any{"application/json": map[string]any{"schema": Schema{"anyOf": []Schema{ref("ResourceObject"), list(ref("DateTime")), object(map[string]Schema{"url": scalar("string"), "until": ref("DateTime")}, "url", "until")}}}}}
+				responses["200"] = map[string]any{"description": "pause/resume/reset 返回 ResourceObject；preview 返回后续5次执行时刻；QQ bind 返回回调URL和绑定有效期。", "content": map[string]any{"application/json": map[string]any{"schema": Schema{"anyOf": []Schema{ref("ResourceObject"), list(ref("DateTime")), object(map[string]Schema{"url": scalar("string"), "until": ref("DateTime")}, "url", "until")}}}}}
 			}
 			if route.Handler == "legacyQQWebhook" {
 				responses["200"] = map[string]any{"description": "op=13返回验证签名JSON；普通事件成功为空响应体。", "content": map[string]any{"application/json": map[string]any{"schema": spec.Response}, "text/plain": map[string]any{"schema": Schema{"type": "string", "const": ""}}}}
@@ -193,7 +199,7 @@ func authorityDescription(kind string) string {
 	case "jobs-write":
 		return "读取任务权限基础上需 dns:write 或 admin scope；恢复动作再次核对全部域名写权限，非 DNS 批次需管理员。只有 failed/partial/unknown 可恢复，unknown 外部结果先核对。"
 	case "audit":
-		return "普通用户会话仅本人且当前授权域名的事件，管理员可读全部；Bearer 需 admin scope；独立域名会话禁止。"
+		return "普通用户会话仅本人且当前授权域名的事件，管理员可读全部；Bearer 需 admin scope；独立域名会话仅本域名事件。"
 	case "legacy":
 		return "旧 uid/timestamp/sign POST 表单，按导入的旧身份和域名权限核对；证书导出需管理员。业务错误兼容 code=-1/msg。"
 	case "qq":
@@ -208,6 +214,53 @@ func specification(route Route, r *registry) (operationSpec, error) {
 	s.Response = ref("OK")
 	str, integer, boolean := scalar("string"), scalar("integer"), scalar("boolean")
 	switch route.Handler {
+	case "optimizationQuotas":
+		s.Summary = "查询默认优选来源余额"
+		s.Description = "优先读取 optimization 设置；未配置默认来源时查询任务中去重的预置来源（最多20个）。不创建任务，不返回密钥。"
+		s.Response = object(map[string]Schema{"items": array(object(map[string]Schema{"source_provider": str, "result": ref("JSONObject"), "error": str})), "failed": integer}, "items", "failed")
+	case "managementBatch", "objectBatch":
+		s.Summary = "执行逐项管理批次"
+		s.Description = "管理员最多200项；每项复用原接口的权限、引用保护与互斥锁。读取 failed/succeeded 及 items，不以 HTTP200 判断全部成功。"
+		s.Request = object(map[string]Schema{"operation": str, "ids": array(str), "domains": array(object(map[string]Schema{"account_id": str, "provider_domain_id": str, "name": str, "category": str, "remark": str})), "data": dict(ref("JSONValue"))}, "operation")
+		s.Response = object(map[string]Schema{"succeeded": integer, "failed": integer, "items": array(object(map[string]Schema{"id": str, "status": integer, "result": ref("JSONValue")}, "id", "status", "result"))}, "succeeded", "failed", "items")
+	case "resetUserPassword":
+		s.Summary = "重置用户密码并撤销其会话和凭据"
+		s.Description = "管理员操作；新密码12至72字节；在事务内撤销 sessions/api_tokens 并写审计，保留 TOTP。"
+	case "monitorHistory":
+		s.Summary = "读取策略切换历史"
+		s.Response = paged(ref("AuditEvent"))
+		if route.Method == "DELETE" {
+			s.Summary = "清理策略历史视图"
+			s.Response = ref("OK")
+			s.Description = "before 为过去的截止时间，审计原记录保留。"
+		}
+	case "monitorOverview":
+		s.Summary = "读取容灾运行统计"
+		item := object(map[string]Schema{"id": str, "name": str, "active": boolean, "state": ref("MonitorState"), "run_count": integer, "switch_count_24h": integer, "last_error": str, "job_state": str, "job_updated_at": ref("DateTime")})
+		s.Response = object(map[string]Schema{"items": array(item), "total": integer, "active": integer, "switched": integer, "run_count": integer, "switch_count_24h": integer, "worker_running": boolean, "worker_last_seen": object(map[string]Schema{"Time": ref("DateTime"), "Valid": boolean})})
+	case "previewRecordChange":
+		s.Authority = "dns-write"
+		s.Summary = "预览按主机名跨域名改值"
+		s.Request = object(map[string]Schema{"domain_ids": array(str), "name": str, "type": str, "value": str, "ttl": integer, "priority": integer}, "domain_ids", "name", "type", "value")
+		s.Response = list(object(map[string]Schema{"domain_id": str, "domain_name": str, "records": array(ref("DNSRecord")), "error": str}, "domain_id", "domain_name", "records"))
+	case "recordExport":
+		s.Authority = "dns-read"
+		s.Summary = "导出筛选后的全部记录为 XLSX"
+		s.Response = object(map[string]Schema{"content": str, "filename": str, "content_type": str, "base64": boolean, "total": integer}, "content", "filename", "content_type", "base64", "total")
+	case "checkUpdate", "installUpdate":
+		s.Summary = "检查可用版本"
+		if route.Handler == "installUpdate" {
+			s.Summary = "验证并安装新版本"
+		}
+		s.Response = object(map[string]Schema{"current": str, "latest": str, "available": boolean, "restart_required": boolean, "platform": str, "notes": str, "package": str}, "current", "latest", "available", "restart_required", "platform", "notes", "package")
+	case "mcp":
+		s.Authority = "mcp"
+		s.Summary = "调用 MCP 工具"
+		s.Description = "使用 Bearer PAT，按凭据范围筛选工具。JSON-RPC 2.0 单条或批量请求。"
+		message := Schema{"type": "object", "properties": map[string]Schema{"jsonrpc": enumeration("2.0"), "method": str, "id": ref("JSONValue"), "params": dict(ref("JSONValue"))}, "required": []string{"jsonrpc", "method"}}
+		s.Request = Schema{"oneOf": []Schema{message, array(message)}}
+		result := object(map[string]Schema{"jsonrpc": enumeration("2.0"), "id": ref("JSONValue"), "result": ref("JSONValue"), "error": ref("JSONValue")}, "jsonrpc", "id")
+		s.Response = Schema{"oneOf": []Schema{result, array(result)}}
 	case "healthLive", "healthReady":
 		s.Public = true
 		s.Authority = "public"
@@ -274,6 +327,7 @@ func specification(route Route, r *registry) (operationSpec, error) {
 		s.Authority = "authenticated"
 		s.Summary = "读取管理概览"
 		s.Response = object(map[string]Schema{"domains": integer, "accounts": integer, "certificates": integer, "automations": integer, "pending_jobs": integer}, "domains", "accounts", "certificates", "automations", "pending_jobs")
+		s.Response["additionalProperties"] = integer
 	case "accounts":
 		s.Summary = "读取 DNS 账户列表"
 		s.Response = list(ref("Account"))
@@ -303,16 +357,16 @@ func specification(route Route, r *registry) (operationSpec, error) {
 	case "domains":
 		s.Authority = "dns-read"
 		s.Summary = "读取已授权域名"
-		s.Response = list(ref("Domain"))
+		s.Response = paged(ref("Domain"))
 	case "domain":
 		s.Authority = "dns-read"
 		s.Summary = "读取域名详情"
 		s.Response = ref("Domain")
 	case "addDomain":
-		s.Summary = "添加已有平台域名"
+		s.Summary = "创建平台域名或登记已有域名"
 		s.Response = ref("Domain")
 		s.Status = "201"
-		s.Description = "需要 account_id、provider_domain_id、name，name 保留显示形式并转换为 ASCII/Punycode。"
+		s.Description = "需要 account_id、name；create=true 对支持平台创建新 Zone，否则需要 provider_domain_id。"
 	case "updateDomain":
 		s.Summary = "修改域名显示与登录设置"
 	case "deleteDomain":
@@ -414,8 +468,8 @@ func specification(route Route, r *registry) (operationSpec, error) {
 		s.Description = "只读：xls/xlsx ≤2MiB、5000行、64列；issues/warnings 包含源行号与线路回退说明。审核后另提交 record-batches。"
 	case "jobs":
 		s.Authority = "jobs-read"
-		s.Summary = "读取最近100个可见任务"
-		s.Response = list(ref("Job"))
+		s.Summary = "分页筛选可见任务"
+		s.Response = paged(ref("Job"))
 	case "job", "reconcileJob":
 		s.Authority = "jobs-read"
 		s.Summary = "读取任务与逐项结果"
@@ -452,7 +506,7 @@ func specification(route Route, r *registry) (operationSpec, error) {
 		s.Description = "仅 deployments 的 unknown/partial；reason 必填1–1000字，不得含PEM，实际凭据与证书材料存储前脱敏。核对结论只适用于原job提交marker和当前证书fingerprint；confirmed_success 标记succeeded，confirmed_no_write 标记failed后可retry；已有目标确认成功时拒绝无写入结论（409 partial_write_confirmed）。事务保存对象、任务、审计与事件，不发起供应商请求。"
 	case "objects":
 		s.Summary = "读取指定类型业务资源"
-		s.Response = list(ref("ResourceObject"))
+		s.Response = paged(ref("ResourceObject"))
 	case "object":
 		s.Summary = "读取业务资源详情"
 		s.Response = ref("ResourceObject")
@@ -467,11 +521,14 @@ func specification(route Route, r *registry) (operationSpec, error) {
 		s.Summary = "执行业务资源动作"
 		s.Status = "202"
 		s.Response = ref("QueuedJob")
-		s.Description = "按 kind 校验动作：证书 execute/renew/revoke/cancel；部署 execute/test；监控 execute/test；计划 execute/preview；优选 execute/test/quota；账户/通知/委托/代理 test。pause/resume 返回200 ResourceObject；计划preview返回200 {items:DateTime[]}；QQ通知 bind 返回200 {url,until}，绑定窗口10分钟。quota创建202 Job，job.result为OptimizationQuota。"
+		s.Description = "按 kind 校验动作：证书 execute/renew/revoke/cancel；部署 execute/test；监控 execute/test；计划 execute/preview；优选 execute/test/quota；账户/通知/委托/代理 test。pause/resume/reset 返回200 ResourceObject；计划preview返回200 {items:DateTime[]}；QQ通知 bind 返回200 {url,until}，绑定窗口10分钟。quota创建202 Job，job.result为OptimizationQuota。"
 		s.Response = Schema{"anyOf": []Schema{ref("QueuedJob"), ref("ResourceObject"), object(map[string]Schema{"url": str, "until": ref("DateTime")}, "url", "until")}}
 	case "certificateImport":
 		s.Summary = "导入 PEM 证书"
 		s.Status = "201"
+		if route.Method == "PUT" {
+			s.Status = "200"
+		}
 		s.Response = ref("ResourceObject")
 		s.Description = "fullchain/private_key 必须匹配；解析 SAN、算法与有效期，导入证书不自动续期，普通响应私钥脱敏。"
 	case "certificateDownload":
@@ -499,8 +556,8 @@ func specification(route Route, r *registry) (operationSpec, error) {
 		s.Description = "items 是完整目标授权集合；permissions 只允许 dns:read/dns:write；写权限包含读。"
 	case "audit":
 		s.Authority = "audit"
-		s.Summary = "读取最近200条审计事件"
-		s.Response = list(ref("AuditEvent"))
+		s.Summary = "分页筛选完整审计历史"
+		s.Response = paged(ref("AuditEvent"))
 	case "settings":
 		s.Summary = "读取可编辑系统设置"
 		s.Response = ref("Settings")
@@ -555,7 +612,7 @@ func specification(route Route, r *registry) (operationSpec, error) {
 		s.Response = object(map[string]Schema{"uuid": str}, "uuid")
 	case "cfTXTTargets":
 		s.Summary = "选择验证记录目标域名"
-		s.Response = list(ref("Domain"))
+		s.Response = paged(ref("Domain"))
 	case "cfTunnels":
 		s.Summary = "管理 Cloudflare Tunnel"
 		s.Response = list(ref("CloudflareTunnel"))

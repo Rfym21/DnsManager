@@ -21,6 +21,8 @@ import (
 )
 
 type API struct {
+	Version     string
+	updater     *releaseUpdater
 	Store       *store.Store
 	Config      config.Config
 	Router      *chi.Mux
@@ -39,6 +41,7 @@ func New(s *store.Store, c config.Config) *API {
 		}
 		return dns.NewWithOptions(kind, cfg, zoneID, zoneName, dns.FactoryOptions{Client: client})
 	}
+	a.updater = newReleaseUpdater()
 	a.Router.Use(middleware.RequestID, middleware.Recoverer, a.headers)
 	a.Router.Get("/health/live", func(w http.ResponseWriter, r *http.Request) { send(w, 200, map[string]any{"status": "ok"}) })
 	ready := func(w http.ResponseWriter, r *http.Request) {
@@ -68,8 +71,11 @@ func New(s *store.Store, c config.Config) *API {
 			r.Post("/auth/totp/disable", a.disableTOTP)
 			r.Put("/auth/preferences", a.preferences)
 			r.Get("/dashboard", a.dashboard)
+			r.Get("/monitors/overview", a.monitorOverview)
+			r.Get("/optimizations/quotas", a.optimizationQuotas)
 			r.Get("/domains", a.domains)
 			r.Post("/domains", a.addDomain)
+			r.Post("/domain-batches", a.managementBatch)
 			r.Get("/domains/{id}", a.domain)
 			r.Get("/domains/{id}/dates", a.domainDates)
 			r.Put("/domains/{id}/dates", a.saveDomainDates)
@@ -110,6 +116,7 @@ func New(s *store.Store, c config.Config) *API {
 			r.Get("/accounts/{id}/cloudflare/tunnels/{tunnel}/{routekind:cidr-routes|hostname-routes}/{route}", a.cfTunnelRoutes)
 			r.Get("/providers", a.providers)
 			r.Get("/domains/{id}/records", a.records)
+			r.Get("/domains/{id}/records-export", a.recordExport)
 			r.Get("/domains/{id}/records/{record}", a.recordDetail)
 			r.Get("/domains/{id}/records/{record}/check", a.recordCheck)
 			r.Post("/domains/{id}/records", a.createRecord)
@@ -127,12 +134,14 @@ func New(s *store.Store, c config.Config) *API {
 			r.Post("/domains/{id}/provider-aliases", a.writeProviderAlias)
 			r.Delete("/domains/{id}/provider-aliases/{alias}", a.writeProviderAlias)
 			r.Post("/record-batches", a.recordBatch)
+			r.Post("/record-changes/preview", a.previewRecordChange)
 			r.Post("/record-imports/preview", a.recordImportPreview)
 			r.Get("/jobs", a.jobs)
 			r.Get("/jobs/{id}", a.job)
 			r.Get("/jobs/{id}/events", a.jobEvents)
 			r.Get("/jobs/{id}/logs", a.jobLogs)
 			r.Post("/certificates/import", a.certificateImport)
+			r.Put("/certificates/{id}/material", a.certificateImport)
 			r.Post("/certificates/{id}/download", a.certificateDownload)
 			r.Post("/jobs/{id}/cancel", a.cancelJob)
 			r.Post("/jobs/{id}/retry", a.retryJob)
@@ -140,17 +149,23 @@ func New(s *store.Store, c config.Config) *API {
 			r.Post("/jobs/{id}/resolve", a.resolveDeploymentJob)
 			r.Get("/objects/{kind}", a.objects)
 			r.Post("/objects/{kind}", a.createObject)
+			r.Post("/objects/{kind}/batch", a.managementBatch)
 			r.Get("/objects/{kind}/{id}", a.object)
 			r.Patch("/objects/{kind}/{id}", a.updateObject)
 			r.Delete("/objects/{kind}/{id}", a.deleteObject)
+			r.Get("/objects/monitors/{id}/history", a.monitorHistory)
+			r.Delete("/objects/monitors/{id}/history", a.monitorHistory)
 			r.Post("/objects/{kind}/{id}/actions/{action}", a.objectAction)
 			r.Get("/users", a.users)
 			r.Post("/users", a.createUser)
 			r.Patch("/users/{id}", a.updateUser)
+			r.Post("/users/{id}/password", a.resetUserPassword)
 			r.Delete("/users/{id}", a.deleteUser)
 			r.Get("/users/{id}/grants", a.grants)
 			r.Put("/users/{id}/grants", a.setGrants)
 			r.Get("/audit", a.audit)
+			r.Get("/system/update", a.checkUpdate)
+			r.Post("/system/update", a.installUpdate)
 			r.Get("/settings", a.settings)
 			r.Put("/settings", a.saveSettings)
 			r.Get("/tokens", a.tokens)
@@ -160,6 +175,7 @@ func New(s *store.Store, c config.Config) *API {
 	})
 	a.registerLegacy()
 	a.Router.Post("/webhooks/qq/{id}", a.qqWebhook)
+	a.Router.Post("/mcp", a.mcp)
 	a.Router.NotFound(a.static)
 	return a
 }

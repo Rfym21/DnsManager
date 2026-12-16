@@ -196,7 +196,8 @@ func (s *Store) CreateJob(ctx context.Context, j Job) (Job, error) {
 		j.MaxAttempts = 3
 	}
 	if j.NextRunAt.IsZero() {
-		j.NextRunAt = time.Now().UTC()
+		// Match SQLite strftime precision so an immediate task is claimable on insert.
+		j.NextRunAt = time.Now().UTC().Truncate(time.Millisecond)
 	}
 	enc, err := s.Box.Seal("job-payload:"+j.ID, j.Payload)
 	if err != nil {

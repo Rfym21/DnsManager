@@ -167,6 +167,9 @@ func (c *cloudAction) ListRecords(ctx context.Context, o ListOptions) (RecordPag
 	return c.list(ctx, o)
 }
 func (c *cloudAction) GetRecord(ctx context.Context, id string) (Record, error) {
+	if c.kind == "jdcloud" && !safeRecordID.MatchString(id) {
+		return Record{}, ErrNotFound
+	}
 	if c.kind == "huoshan" {
 		out, err := c.call(ctx, "GET", "QueryRecord", map[string]any{"RecordID": id})
 		if err != nil {
@@ -294,9 +297,15 @@ func (c *cloudAction) CreateRecord(ctx context.Context, r Record) (Record, error
 	return c.write(ctx, "", r)
 }
 func (c *cloudAction) UpdateRecord(ctx context.Context, id string, r Record) (Record, error) {
+	if c.kind == "jdcloud" && !safeRecordID.MatchString(id) {
+		return Record{}, ErrNotFound
+	}
 	return c.write(ctx, id, r)
 }
 func (c *cloudAction) DeleteRecord(ctx context.Context, id string) error {
+	if c.kind == "jdcloud" && !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	action, method, p := "DeleteRecord", "POST", map[string]any{"RecordID": id}
 	if c.kind == "jdcloud" {
 		method, action, p = "DELETE", "/domain/"+pathID(c.zoneID)+"/ResourceRecord/"+pathID(id), nil
@@ -305,6 +314,9 @@ func (c *cloudAction) DeleteRecord(ctx context.Context, id string) error {
 	return err
 }
 func (c *cloudAction) SetStatus(ctx context.Context, id string, on bool) error {
+	if c.kind == "jdcloud" && !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	action, method, p := "UpdateRecordStatus", "POST", map[string]any{"RecordID": id, "Enable": on}
 	if c.kind == "jdcloud" {
 		action, method, p = "/domain/"+pathID(c.zoneID)+"/ResourceRecord/"+pathID(id)+"/status", "PUT", map[string]any{"action": map[bool]string{true: "enable", false: "disable"}[on]}
@@ -313,6 +325,9 @@ func (c *cloudAction) SetStatus(ctx context.Context, id string, on bool) error {
 	return err
 }
 func (c *cloudAction) SetRemark(ctx context.Context, id, remark string) error {
+	if c.kind == "jdcloud" && !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	if c.kind != "huoshan" {
 		return ErrCapability
 	}

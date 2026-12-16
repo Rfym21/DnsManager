@@ -127,7 +127,19 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !totp.Validate(req.Code, string(secret)) {
-			a.Store.LoginFailure(r.Context(), key)
+			if err := a.Store.LoginFailure(r.Context(), key); err != nil {
+				a.internal(w, r, err)
+				return
+			}
+			limited, err := a.Store.LoginLimited(r.Context(), key)
+			if err != nil {
+				a.internal(w, r, err)
+				return
+			}
+			if limited {
+				a.fail(w, r, 429, "rate_limited", "验证失败次数过多，请 15 分钟后重新登录")
+				return
+			}
 			a.fail(w, r, 401, "invalid_totp", "动态口令不正确")
 			return
 		}

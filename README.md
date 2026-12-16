@@ -2,43 +2,65 @@
 
 面向自部署的 DNS、证书与自动化管理系统。新版采用 React 19 + TypeScript 和 Go，支持多用户、域名权限和旧 API 兼容。默认浅色，支持深色和系统主题；界面使用中性灰、细边框、编辑抽屉、命令面板、柔和光带和数据就绪后的退潮揭示。
 
-本项目基于上游 [netcccyun/dnsmgr](https://github.com/netcccyun/dnsmgr.git) 的提交 [`b42dbcf88bccca287e9e9af53e87ba399a5ae295`](https://github.com/netcccyun/dnsmgr/commit/b42dbcf88bccca287e9e9af53e87ba399a5ae295) 修改。
+本项目基于上游 [netcccyun/dnsmgr](https://github.com/netcccyun/dnsmgr.git) 重构，当前功能对齐基准为提交 [`e10581732cf6df4551dd7d2b8bb89225363ab239`](https://github.com/netcccyun/dnsmgr/commit/e10581732cf6df4551dd7d2b8bb89225363ab239)，由 `UPSTREAM_COMMIT` 记录。
 
 已有实例的数据由用户自行手动迁移：在新实例中重新配置账户、权限与自动化任务，并通过界面导入 DNS 记录或证书。项目不提供读取旧数据库的迁移工具。
 
 API 契约为 [server/openapi.json](server/openapi.json)（OpenAPI 3.1），前端生成类型为 [web/src/generated/contracts.ts](web/src/generated/contracts.ts)；生成与一致性检查命令见下方“验证”。
+
+107 项业务功能、此前 19 组差距的补齐结果和验证依据见 [与彩虹 DNS 全量功能对照](docs/full-feature-comparison.md)；近期增量实现与验收记录见 [上游功能核对与验收](docs/upstream-parity.md)。
 
 ## 功能
 
 - 多用户与逐域名读写权限、TOTP、可配置登录验证码、临时域名登录链接、Scoped PAT 和 CSRF。
 - 22 个 DNS 平台原生适配器：记录 CRUD、线路、TTL、平台支持的状态／备注／权重／分组／别名／日志；分页及全量导出。
 - JSON、CSV、TSV、BIND、XLS/XLSX 导入预览；智能解析、跨域名搜索与原域名内批量编辑。
+- 平台创建新域名、批量登记与多选管理、到期筛选；解析高级筛选、逐记录权重、XLSX 导出及按主机名跨域名改值预览。
 - Cloudflare Custom Hostnames、Fallback Origin、DCV、TXT 目标、Tunnels、Ingress、CIDR/Hostname Routes 与 DNS 联动。
-- ACME／云证书签发、DNS challenge/CNAME 委托、RSA/ECDSA、续签、吊销、PEM/PFX 导入导出和 50 个部署平台适配器。
+- ACME／云证书签发、DNS challenge/CNAME 委托、RSA/ECDSA、续签、吊销、PEM/PFX 导入导出和 51 个部署平台适配器（含 SamWaf、Kangle 多站点和 EasyPanel）。
 - HTTP/TCP/ICMP 监控、主备与条件容灾、时区调度、IPv4/IPv6 优选 IP、域名及证书到期提醒。
 - MySQL、PostgreSQL 或 SQLite 持久化任务、租约与 fencing、跨进程资源锁、逐项结果、SSE 日志、取消和人工核对后的恢复；通知 outbox。
 - AES-GCM 加密凭据、私钥专用下载接口、审计与备份恢复。
+- 手动证书原位替换；自动化与证书/部署批量管理、记录选择器、策略切换历史、业务统计及管理员密码重置。
 
 未提供真实平台凭据的集成仍需要部署者联调；协议夹具、目录登记和编译成功不代替真实签发或部署。
 
+## MCP 接入与在线更新
+
+MCP 提供上游同名的 28 个工具，并按本项目的 API 扩展动作。资源使用本项目查询返回的 UUID；参数以本项目 OpenAPI 为准。常用旧字段（如记录的 subdomain、recordid 和列表的 kw、pagesize）保留别名转换。
+
+- Tunnel 的 public_hostname_save / public_hostname_delete 可传 hostname、path、service，按主机名和路径修改单条规则，保留其他配置，并检查配置版本。也可在 body 中提交完整的 config、version、sync_dns。自动同步仅清理本项目创建且仍可验证所有权的 DNS。
+- 记录的 weight_update 支持原生 record_id、weight 单条写入，也支持 subdomain、type、line、status 和 weights 对象批量设置。批量结果逐项返回；部分失败时 isError 为 true。
+- Custom Hostnames 批量动作支持 hostname_ids、ssl_method、min_tls_version；更新时空的 TLS 字段保留原值，部分失败会返回每项目标的结果。
+- 监控、定时与优选任务接受 tools/list 中列出的旧字段；局部编辑保留省略配置。列表支持旧 kw、pagesize、状态和查询类型转换；自动化和证书写入仍受本项目校验及资源版本限制。
+- dmonitor_query 的 overview/info 返回策略统计，logs 按策略 id 查询；clean_logs 清理历史视图并保留审计。证书/部署 show_log 可用 processid 或资源 id 查询最近任务日志。
+- optimizeip_query 的 api_balance 查询系统默认来源，未配置默认时汇总任务来源；系统设置中的默认来源用于新建时复用，现有任务保留来源配置快照。
+- cert_order_manage 的 aid=-1 可手动导入，edit 提交 fullchain/privatekey 可替换原材料。管理员 cert_order_query/get 经专用下载和审计返回完整链及私钥，include_pfx 可附带 Base64 PFX。PFX 密码采用返回值中的 pfx_password；原生下载接口允许自定义密码。
+
+在“API 凭据”创建带有效期的凭据，使用 Streamable HTTP 连接同源 `/mcp`，通过 `Authorization: Bearer <PAT>` 认证。`tools/list` 按权限返回工具。`dns:read` 用于域名与记录查询，`dns:write` 用于解析变更，管理员可额外授权 `admin` 管理账户、证书和自动化。先用 `domain_query` 的 `list` 获取域名 ID，再调用 `record_query` 的 `list`。路径参数填在 `arguments` 中，筛选条件放在 `query`，写入配置放在 `body`。批量解析与签发、部署等异步操作可在任务中心查看结果。
+
+管理员在“在线更新”（`/system/update`）检查本仓库的 GitHub 稳定版。正式版本按系统和架构下载发布包，校验 `checksums.txt` 和包内版本，替换可执行文件并将旧版保存在同目录的 `.previous` 后缀文件。更新后重启 `dnsmgr run` 会先升级表结构再启动 API 和 Worker；拆分运行时停止两者、执行 `dnsmgr migrate` 后再启动。开发构建可检查版本，容器部署使用镜像升级流程。
+
 ## Docker Compose 启动
 
-需要 Docker Engine、Compose v2 和 Python 3；首次构建需要访问依赖仓库。根目录 `Dockerfile` 先构建 React，再将前端资源嵌入 Go 二进制；运行镜像无需单独的前端目录。
+默认只需要一个应用容器：同一个 Go 进程同时提供网页/API、任务执行、调度、通知和到期刷新。前端已嵌入二进制，不需要挂载前端目录；SQLite 模式也无需数据库容器。
+
+仓库根目录 [compose.yaml](compose.yaml) 可直接用于单容器构建；已有部署保留原来的 `.env`、项目名和 `dnsmgr_state` 卷。将原 Compose 的两个服务替换为此文件中的 dnsmgr 服务后，在原部署目录运行：
 
 ```bash
-python3 deploy/init-secrets.py
-cp deploy/.env.example deploy/.env
-docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build
-docker compose --env-file deploy/.env -f deploy/compose.yaml ps
+docker compose up -d --build --remove-orphans
+docker compose logs --tail=80 dnsmgr
 ```
 
-访问 `http://localhost:18080`，使用本地 `deploy/secrets/setup_token` 中的安装令牌创建首个管理员。密码至少12个字符且不超过72字节。令牌应只在本机读取并填写到安装页。脚本拒绝覆盖已有 secrets；升级时保留整个目录。
+该命令从当前源码构建本地镜像，并移除原先单独的 Worker 容器。GHCR 的远端 `latest` 只有发布后才包含这些改动；仅修改 Compose 不会更新旧镜像中的程序。
 
-默认端口仅绑定回环地址。公网部署通过反向代理提供 HTTPS，并将 `deploy/.env` 中 `PUBLIC_URL` 改为完整外部源地址，例如 `https://dns.example.com`。它决定来源校验、Secure Cookie 和回调链接。代理应转发到 API 的同源入口；任务事件流关闭代理缓冲并设置较长读取超时。
+首次安装可从 [server/.env.example](server/.env.example) 选择数据库连接参数。SQLite 设置 `DATABASE_DSN=sqlite:/data/dnsmgr.sqlite`，数据库文件和主密钥随 `dnsmgr_state` 卷保留。使用外部 MySQL/PostgreSQL 时继续沿用现有 DSN；`DATABASE_DSN_FILE` 必须指向容器内实际可读的私有文件。远程首次安装需要随机 `SETUP_TOKEN` 或 `SETUP_TOKEN_FILE`，用于安装页创建首个管理员。密码至少12个字符且不超过72字节。
 
-Compose 包含 MySQL 8.4、一次性 schema migration、API 和 Worker。API/Worker 使用 UID 10001、只读根文件系统和独立 `/data`、`/exports` 卷；没有 Redis 依赖。API 的 `/health/live` 检查进程，`/health/ready` 检查数据库；旧 `/dmtask/status` 检查 Worker 心跳。
+Compose 保留 host 网络、8900端口和外部 `PUBLIC_URL` 配置；按实际域名调整 `PUBLIC_URL`，让反向代理转发到8900端口。程序使用 UID 10001，保留卷内 `/data/master.key`。容器停止宽限期为30秒，程序会同时停止 HTTP 和 Worker；在途任务继续使用现有租约和检查点恢复机制。
 
-平台账户、CA 和通知渠道均在界面填写。账户启用代理前，在“系统设置”配置默认代理；支持 HTTP/HTTPS/SOCKS4/4a/5/5h。本地证书部署需先把 `/exports` 加入允许目录，再配置证书和私钥输出路径。SSH 需填写验证过的主机密钥。通知和签发任务执行真实外部操作，任务中心显示实际结果。
+默认 `run` 命令会在启动 API/Worker 前自动完成数据库表结构迁移，迁移失败时退出。`/health/live` 检查进程，`/health/ready` 检查数据库，旧 `/dmtask/status` 检查 Worker 心跳。需要拆分扩容时再分别使用 `serve` 和 `worker`，两者须共享同一数据库和主密钥。
+
+平台账户、CA 和通知渠道均在界面填写。账户启用代理前，在“系统设置”配置默认代理；支持 HTTP/HTTPS/SOCKS4/4a/5/5h。本地证书部署需先把 `/exports` 加入允许目录并挂载输出目录；SSH 需填写验证过的主机密钥。
 
 ## 本地开发
 
@@ -66,13 +88,12 @@ export STATE_DIR=/absolute/path/to/private-state
 export LISTEN_ADDR=127.0.0.1:18081
 export PUBLIC_URL=http://127.0.0.1:5173
 cd server
-go run ./cmd/dnsmgr migrate
-go run ./cmd/dnsmgr serve
+go run ./cmd/dnsmgr run
 ```
 
-`migrate` 仅初始化或升级本应用的数据库表结构，不导入旧实例数据。
+`run` 会先初始化或升级本应用的数据库表结构，然后在同一进程提供 HTTP API、执行异步任务、运行调度器、发送通知并维护 Worker 心跳。它不导入旧实例数据。
 
-另开终端，在 `server/` 使用相同数据库和状态目录运行 `go run ./cmd/dnsmgr worker`。前端在仓库根目录运行：
+需要只启动 API 时仍可使用 `go run ./cmd/dnsmgr serve`；需要独立扩容后台任务时使用 `go run ./cmd/dnsmgr worker`。这两个命令保留给拆分部署场景。前端在仓库根目录运行：
 
 ```bash
 npm --prefix web run dev
@@ -133,19 +154,19 @@ GitHub Actions 在 `main` 分支的 `VERSION` 变更时自动发布，也可手�
 sha256sum --ignore-missing -c checksums.txt
 ```
 
-解压后按 `config.env.example` 设置环境变量，再运行 `dnsmgr migrate`、`dnsmgr serve` 和 `dnsmgr worker`；Windows 使用 `dnsmgr.exe`。Go 不自动加载该配置文件。`dnsmgr version` 显示构建时的版本。
+解压后按 `config.env.example` 设置环境变量，再运行 `dnsmgr run`；它会自动完成数据库结构升级并同时启动 API 和 Worker。需要拆分时再分别运行 `dnsmgr migrate`、`dnsmgr serve` 和 `dnsmgr worker`。Go 不自动加载该配置文件。`dnsmgr version` 显示构建时的版本。
 
 双架构容器镜像发布到 `ghcr.io/<仓库所有者>/<仓库名>`（小写），直接复用 Linux 发布包中的二进制。可使用 `<版本>`、`v<版本>`、`sha-<提交 SHA>` 标签；`latest` 仅在默认分支的正式版本更新。
 
 ## 升级与恢复
 
-升级前停止写入和 Worker，保存数据库及 `/data/master.key`，再构建新镜像并运行 `dnsmgr migrate` 升级本应用的表结构。密钥丢失将无法解密凭据。`docker compose down` 保留卷；带 `-v` 会删除数据卷，不用于常规升级。
+升级前停止写入和 Worker，保存数据库及 `/data/master.key`，再构建新镜像并运行 `dnsmgr migrate` 升级本应用的表结构；使用 `dnsmgr run` 时也会在启动前自动检查并升级结构。密钥丢失将无法解密凭据。`docker compose down` 保留卷；带 `-v` 会删除数据卷，不用于常规升级。
 
 Go 完整备份示例（先停止 API 和 Worker）：
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yaml stop api worker
-docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm --no-deps api backup --archive /data/backup.enc --go-frozen
+docker compose stop dnsmgr
+docker compose run --rm --no-deps dnsmgr backup --archive /data/backup.enc --go-frozen
 ```
 
 备份归档不包含主密钥；另行安全保存 `master.key`、Compose secrets 与 `/exports`。恢复要求**相同数据库引擎、匹配的表结构、相同主密钥，以及已初始化但没有应用数据的目标数据库**，执行 `restore --archive /data/backup.enc --go-frozen --dry-run` 后再正式恢复。未记录数据库引擎的旧归档按 MySQL 处理；不支持通过备份跨引擎转换数据。SQLite 使用应用备份命令时也须停止 API/Worker，不要只复制仍在写入的 `.db` 文件。恢复不会回滚远端 DNS、CA 或云部署的实际状态，需核对远端。
@@ -158,6 +179,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm --no-deps 
 | --- | --- |
 | `web/` | React 页面、组件、主题／加载、Vitest 与 Testing Library |
 | `server/` | Go HTTP API、适配器、自动化 Worker、备份恢复与数据库表结构升级 |
-| `deploy/` | Compose、secret 初始化、隔离实例验收与发布打包 |
+| `compose.yaml` | 单容器构建与运行配置 |
+| `deploy/checks/` | 使用临时数据库与本地Webhook的容器验收脚本 |
 
 许可证沿用仓库 [LICENSE](LICENSE)。

@@ -60,6 +60,11 @@ func appendSessionWireCases(t *testing.T, cases *[]deployWireCase, chain, key st
 		s.headers = map[string]string{"Cookie": "fixture=session"}
 		steps = append(steps, s)
 		add(kind, cfg, target, steps...)
+		if kind == "kangleadmin" {
+			panel := wireWrite("POST", "/admin/index.php", "设置成功", map[string]string{"crt": chain, "key": key})
+			panel.query = map[string]string{"c": "security", "a": "ssl"}
+			add(kind, cfg, map[string]string{"target": "1"}, steps[0], steps[1], panel)
+		}
 	}
 	upLogin := wireStep("POST", "/accounts/signin/", `{"data":{"result":true}}`)
 	upLogin.fields = map[string]string{"username": "fixture-user", "password": "fixture-secret"}

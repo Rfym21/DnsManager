@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -36,6 +37,7 @@ type FormField struct {
 	Options     []Option          `json:"options,omitempty"`
 }
 type Capabilities struct {
+	AliasRecord      bool `json:"alias_record"`
 	Status           bool `json:"status"`
 	Remark           int  `json:"remark"`
 	Redirect         bool `json:"redirect"`
@@ -265,6 +267,17 @@ func asciiRecordName(name, zone string) (string, error) {
 	}
 	return strings.ToLower(strings.Join(labels, ".")), nil
 }
+
+var safeRecordID = regexp.MustCompile("^[A-Za-z0-9_-]{1,128}$")
+
+// ValidateProviderRecord checks record data and platform-specific record types.
+func ValidateProviderRecord(r Record, zone string, caps Capabilities) error {
+	if strings.EqualFold(strings.TrimSpace(r.Type), "ALIAS") && !caps.AliasRecord {
+		return errors.New("此平台不支持 ALIAS 记录")
+	}
+	return ValidateRecord(r, zone)
+}
+
 func ValidateRecord(r Record, zone string) error {
 	if strings.TrimSpace(r.Name) == "" || r.Value == "" && len(r.Values) == 0 {
 		return errors.New("record name and value are required")
@@ -289,11 +302,11 @@ func ValidateRecord(r Record, zone string) error {
 			if ip := net.ParseIP(value); ip == nil || ip.To4() != nil {
 				return errors.New("AAAA requires IPv6")
 			}
-		case "CNAME", "NS", "MX", "PTR":
+		case "CNAME", "NS", "MX", "PTR", "ALIAS":
 			if _, err := CanonicalName(value); err != nil {
 				return err
 			}
-		case "TXT", "SPF", "CAA", "SRV", "HTTPS", "SVCB", "SOA", "NAPTR", "DS", "DNSKEY", "TLSA", "SSHFP", "URI", "ALIAS", "ANAME", "DNAME", "APP", "REDIRECT_URL", "FORWARD_URL":
+		case "TXT", "SPF", "CAA", "SRV", "HTTPS", "SVCB", "SOA", "NAPTR", "DS", "DNSKEY", "TLSA", "SSHFP", "URI", "ANAME", "DNAME", "APP", "REDIRECT_URL", "FORWARD_URL":
 		default:
 			return fmt.Errorf("unknown record type %s", r.Type)
 		}
@@ -320,7 +333,7 @@ func (b *base) prepare(r Record) (Record, error) {
 	if !r.Enabled && !b.Descriptor().Capabilities.Status {
 		return r, ErrCapability
 	}
-	if r.Type == "CNAME" || r.Type == "NS" || r.Type == "MX" || r.Type == "PTR" {
+	if r.Type == "ALIAS" || r.Type == "CNAME" || r.Type == "NS" || r.Type == "MX" || r.Type == "PTR" {
 		r.Value, err = CanonicalName(r.Value)
 		if err != nil {
 			return r, err
@@ -332,7 +345,7 @@ func (b *base) prepare(r Record) (Record, error) {
 			}
 		}
 	}
-	if err = ValidateRecord(r, b.zoneName); err != nil {
+	if err = ValidateProviderRecord(r, b.zoneName, b.Descriptor().Capabilities); err != nil {
 		return r, err
 	}
 	return r, nil

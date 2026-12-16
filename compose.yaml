@@ -1,0 +1,20 @@
+services:
+  dnsmgr:
+    container_name: dnsmgr
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      LISTEN_ADDR: "[::]:8900"
+      PUBLIC_URL: "https://dns.rfym.org"
+      STATE_DIR: /data
+    volumes:
+      - dnsmgr_state:/data
+    build:
+      context: .
+    stop_grace_period: 30s
+    image: ghcr.io/rfym21/dnsmanager:latest
+    restart: always
+
+volumes:
+  dnsmgr_state:

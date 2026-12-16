@@ -278,7 +278,10 @@ func batch(ctx context.Context, targets []string, info Info, execute func(string
 			failed++
 			var rejected *RejectedError
 			var safe interface{ SafeToRetry() bool }
-			if !errors.As(err, &rejected) && !errors.As(err, &safe) {
+			var partial *PartialError
+			if errors.As(err, &partial) {
+				unknown = unknown || partial.Unknown
+			} else if !errors.As(err, &rejected) && !errors.As(err, &safe) {
 				unknown = true
 			}
 		}

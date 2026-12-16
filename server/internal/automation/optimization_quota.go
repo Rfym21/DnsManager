@@ -4,12 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/dns-manager/dnsmgr/server/internal/store"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 )
+
+// QueryOptimizationQuota checks a configured source without creating a task.
+func QueryOptimizationQuota(ctx context.Context, s *store.Store, d OptimizationData) (any, error) {
+	r := Runner{Store: s}
+	return r.optimizationQuota(ctx, d)
+}
 
 func (r *Runner) optimizationQuota(ctx context.Context, d OptimizationData) (any, error) {
 	client, err := r.Store.HTTPClient(ctx, d.SourceConfig, 20*time.Second)

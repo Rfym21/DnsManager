@@ -342,8 +342,11 @@ func deploymentWireCases(t *testing.T, chain, key string) []deployWireCase {
 		wireWrite("PUT", "/cdn/sslData/9", `{}`, map[string]string{"name": "fixture-cert", "sslCertificate": chain, "sslPrivateKey": key}))
 	add("cachefly", map[string]string{"apikey": "fixture-secret"}, map[string]string{},
 		wireWrite("POST", "/certificates", `{"id":"9"}`, map[string]string{"certificate": chain, "certificateKey": key}))
+	add("samwaf", map[string]string{"api_key": "fixture"}, map[string]string{"id": "9"},
+		wireWrite("POST", "/api/v1/sslconfig/edit", `{"code":0}`, map[string]string{"id": "9", "cert_content": chain, "key_content": key}))
 	add("axisnow", map[string]string{"token": "fixture-secret"}, map[string]string{"id": "9"},
-		wireWrite("PUT", "/client/v1/certificates/9", `{"success":true,"result":{}}`, map[string]string{"certificate": chain, "private_key": key}))
+		wireStep("GET", "/client/v1/certificates/9", `{"success":true,"result":{}}`),
+		wireWrite("POST", "/client/v1/certificates", `{"success":true,"result":{"uuid":"replacement"}}`, map[string]string{"certificate": chain, "private_key": key}))
 	add("rainyun", map[string]string{"apikey": "fixture-secret"}, map[string]string{"id": "9"},
 		wireWrite("PUT", "/product/sslcenter/9", `{"code":200,"data":{}}`, map[string]string{"cert": chain, "key": key}))
 	bai := wireWrite("POST", "/v2/domain/certificate", `{"code":0,"data":{}}`, map[string]string{"cert_id": "9", "certificate": chain, "key": key})

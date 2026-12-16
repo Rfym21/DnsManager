@@ -4,12 +4,14 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -51,6 +53,13 @@ func (p *cloudProvider) Issue(ctx context.Context, request Request, cp *Checkpoi
 	domains, err := validateDomains(request.Domains, 1, false)
 	if err != nil {
 		return nil, err
+	}
+	// Resume older orders using the size persisted before the default changed.
+	if request.KeySize == 0 {
+		var saved struct{ KeySize int }
+		if raw, ok := cp.Metadata["request"].(string); ok && json.Unmarshal([]byte(raw), &saved) == nil {
+			request.KeySize = saved.KeySize
+		}
 	}
 	request, err = cloudKeyRequest(p.kind, request)
 	if err != nil {
@@ -241,11 +250,9 @@ func (p *cloudProvider) create(ctx context.Context, request Request, domain stri
 			if len(list) == 0 {
 				return errors.New("configure an Aliyun certificate contact first")
 			}
-			algorithm := "RSA_2048"
+			algorithm := fmt.Sprintf("RSA_%d", request.KeySize)
 			if strings.EqualFold(request.KeyType, "ECC") || strings.EqualFold(request.KeyType, "ECDSA") {
 				algorithm = "ECC_256"
-			} else if request.KeySize == 3072 {
-				algorithm = "RSA_3072"
 			}
 			if _, err = call("UpdateInstance", map[string]any{"InstanceId": m["InstanceId"], "Domain": domain, "KeyAlgorithm": algorithm, "AutoReissue": "disable", "ContactIdList.1": asMap(list[0])["ContactId"], "ValidateType": "DNS"}); err != nil {
 				return err
@@ -628,31 +635,49 @@ func ParseCertificateZIP(raw []byte, extension string) (*Result, error) {
 	}
 	return nil, errors.New("ZIP contains no matching certificate and private key")
 }
-func cloudKeyRequest(kind string, request Request) (Request, error) {
-	switch strings.ToUpper(request.KeyType) {
-	case "", "RSA":
-		request.KeyType = "RSA"
-		if request.KeySize == 0 {
-			request.KeySize = 2048
-		}
-	case "ECC", "ECDSA", "EC":
-		request.KeyType = "ECC"
-		if request.KeySize == 0 {
-			request.KeySize = 256
-		}
+
+// KeySizes lists supported sizes in preference order for each order algorithm.
+func KeySizes(kind string) map[string][]int {
+	sizes := map[string][]int{"rsa": {3072, 2048, 4096}, "ecdsa": {384, 256}}
+	switch kind {
+	case "tencent":
+		sizes["rsa"] = []int{2048}
+		sizes["ecdsa"] = []int{256}
+	case "aliyun":
+		sizes["ecdsa"] = []int{256}
+	case "ucloud":
+		sizes["rsa"] = []int{3072, 2048}
+	}
+	return sizes
+}
+
+// OrderKey resolves omitted sizes and validates explicit issuer preferences.
+func OrderKey(kind, algorithm string, size int) (string, int, error) {
+	switch strings.ToLower(algorithm) {
+	case "", "rsa":
+		algorithm = "rsa"
+	case "ec", "ecc", "ecdsa":
+		algorithm = "ecdsa"
 	default:
-		return request, errors.New("cloud certificate key type must be RSA or ECC")
+		return "", 0, errors.New("certificate key type must be RSA or ECDSA")
 	}
-	valid := request.KeyType == "RSA" && request.KeySize == 2048 || request.KeyType == "ECC" && request.KeySize == 256
-	if (kind == "aliyun" || kind == "ucloud") && request.KeyType == "RSA" && request.KeySize == 3072 {
-		valid = true
+	sizes := KeySizes(kind)[algorithm]
+	if size == 0 {
+		size = sizes[0]
 	}
-	if kind == "ucloud" && request.KeyType == "ECC" && request.KeySize == 384 {
-		valid = true
+	if !slices.Contains(sizes, size) {
+		return "", 0, errors.New("签发平台不支持所选密钥长度")
 	}
-	if !valid {
-		return request, errors.New("requested key size is not supported by this cloud issuer")
+	return algorithm, size, nil
+}
+
+func cloudKeyRequest(kind string, request Request) (Request, error) {
+	algorithm, size, err := OrderKey(kind, request.KeyType, request.KeySize)
+	if err != nil {
+		return request, err
 	}
+	request.KeyType = map[string]string{"rsa": "RSA", "ecdsa": "ECC"}[algorithm]
+	request.KeySize = size
 	return request, nil
 }
 func (p *cloudProvider) Revoke(ctx context.Context, cp *Checkpoint, chain string) error {

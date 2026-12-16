@@ -265,6 +265,9 @@ func (x *restProvider) ListRecords(ctx context.Context, o ListOptions) (RecordPa
 	return RecordPage{Total: total, Rows: rows}, nil
 }
 func (x *restProvider) GetRecord(ctx context.Context, id string) (Record, error) {
+	if x.kind == "dynv6" && !safeRecordID.MatchString(id) {
+		return Record{}, ErrNotFound
+	}
 	if x.kind == "spaceship" {
 		parts := strings.SplitN(id, "|", 4)
 		if len(parts) == 4 {
@@ -478,9 +481,15 @@ func (x *restProvider) CreateRecord(ctx context.Context, r Record) (Record, erro
 	return x.write(ctx, "", r)
 }
 func (x *restProvider) UpdateRecord(ctx context.Context, id string, r Record) (Record, error) {
+	if x.kind == "dynv6" && !safeRecordID.MatchString(id) {
+		return Record{}, ErrNotFound
+	}
 	return x.write(ctx, id, r)
 }
 func (x *restProvider) DeleteRecord(ctx context.Context, id string) error {
+	if x.kind == "dynv6" && !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	switch x.kind {
 	case "dynv6":
 		zone, err := x.zone(ctx)
@@ -507,6 +516,9 @@ func (x *restProvider) DeleteRecord(ctx context.Context, id string) error {
 	return ErrCapability
 }
 func (x *restProvider) SetStatus(ctx context.Context, id string, enabled bool) error {
+	if x.kind == "dynv6" && !safeRecordID.MatchString(id) {
+		return ErrNotFound
+	}
 	if x.kind != "dnsla" {
 		return ErrCapability
 	}

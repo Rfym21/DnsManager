@@ -27,4 +27,4 @@ USER 10001:10001
 ENV LISTEN_ADDR=0.0.0.0:8080 STATE_DIR=/data
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/dnsmgr"]
-CMD ["serve"]
+CMD ["run"]

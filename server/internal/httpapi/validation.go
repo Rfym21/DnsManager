@@ -32,8 +32,10 @@ func validateObject(o store.Object) error {
 		if len(d.Domains) == 0 || len(d.Domains) > 100 {
 			return errors.New("证书需要1–100个域名")
 		}
-		if d.AccountID != "" && d.KeyType != "rsa" && d.KeyType != "ecdsa" && d.KeyType != "ec" {
-			return errors.New("密钥类型必须是RSA或ECDSA")
+		if d.AccountID != "" {
+			if _, _, err := certprovider.OrderKey("", d.KeyType, d.KeySize); err != nil {
+				return err
+			}
 		}
 		if d.AccountID == "" {
 			result, err := certprovider.ParseResult(d.Fullchain, d.PrivateKey)
@@ -83,6 +85,9 @@ func validateObject(o store.Object) error {
 		var d automation.ScheduleData
 		if json.Unmarshal(o.Data, &d) != nil || d.RecordID == "" {
 			return errors.New("调度需要绑定记录")
+		}
+		if d.ProxyMode != "" && d.ProxyMode != "keep" && d.ProxyMode != "on" && d.ProxyMode != "off" {
+			return errors.New("代理模式须为保持、开启或关闭")
 		}
 		switch d.Operation {
 		case "update", "enable", "disable", "delete":

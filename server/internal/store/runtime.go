@@ -40,6 +40,17 @@ func (s *Store) SaveObjectRuntime(ctx context.Context, o Object, j Job, fields m
 		return o, err
 	}
 	if eventKey != "" {
+		if o.Kind == "monitors" {
+			raw, _ := json.Marshal(event)
+			var transition struct {
+				Data map[string]any `json:"data"`
+			}
+			json.Unmarshal(raw, &transition)
+			detail, _ := json.Marshal(transition.Data)
+			if _, err = tx.ExecContext(ctx, "INSERT INTO audit_events(actor_id,action,resource_type,resource_id,domain_id,request_id,detail,created_at) VALUES(?,'monitor.switch','monitor',?,?,'',?,UTC_TIMESTAMP(6))", j.OwnerID, o.ID, nullString(o.DomainID), detail); err != nil {
+				return o, err
+			}
+		}
 		if err = s.insertBusinessEvent(ctx, tx, eventKey, event); err != nil {
 			return o, err
 		}

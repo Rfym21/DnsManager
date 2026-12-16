@@ -14,3 +14,10 @@ describe('smart record boundaries', () => {
     expect(() => parseSmartRecords('www 999.1.1.1', domains, { ttl: 300, domainId: 'a' })).toThrow(/IPv4/);
   });
 });
+
+it('limits explicit ALIAS records to compatible domains',()=>{
+ const options={type:'ALIAS',ttl:300,domainId:'a'};
+ const input='@ edge.test';
+ expect(parseSmartRecords(input,[{...domains[0],provider:'powerdns'}],options)[0].record.type).toBe('ALIAS');
+ expect(()=>parseSmartRecords(input,[{...domains[0],provider:'cloudflare'}],options)).toThrow(/ALIAS/);
+});

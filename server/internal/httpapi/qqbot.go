@@ -20,6 +20,11 @@ import (
 	"time"
 )
 
+func validQQChallenge(timestamp, token string) bool {
+	return timestamp != "" && strings.Trim(timestamp, "0123456789") == "" &&
+		token != "" && len(token) <= 256 && !strings.ContainsAny(token, "{[")
+}
+
 func qqPrivateKey(secret string) ed25519.PrivateKey {
 	if secret == "" {
 		return nil
@@ -102,7 +107,7 @@ func (a *API) qqWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if payload.Op == 13 {
-		if payload.Data.Timestamp == "" || payload.Data.Token == "" || len(payload.Data.Token) > 1024 {
+		if !validQQChallenge(payload.Data.Timestamp, payload.Data.Token) {
 			a.fail(w, r, 400, "invalid_challenge", "验证参数不正确")
 			return
 		}

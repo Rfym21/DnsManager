@@ -15,7 +15,7 @@ Use Node 26, Go 1.26.6+, and isolated MySQL 8.4. Follow `README.md` and `server/
 
 - From `web/`, `npm ci` installs dependencies; `npm run dev` starts Vite.
 - From `web/`, `npm run build` checks TypeScript and prepares embedded assets. Run it before Go commands; rebuild after frontend edits. `npm run lint` runs ESLint; `npm test` runs Vitest.
-- From `server/`, `go build ./cmd/dnsmgr` builds the CLI. Run `go run ./cmd/dnsmgr migrate`, then `serve` and `worker` in separate terminals.
+- From `server/`, `go build ./cmd/dnsmgr` builds the CLI. Run `go run ./cmd/dnsmgr run` to migrate and start API plus Worker together; explicit `serve` and `worker` remain available for split deployments.
 - From `server/`, `go vet ./...` and `go test -race -p 1 ./...` check Go code.
 - From `server/`, `go run ./cmd/contracts --write` regenerates contracts; `--check` verifies them.
 

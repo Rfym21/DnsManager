@@ -78,25 +78,28 @@ func (s *Store) SaveAccount(ctx context.Context, a Account, create bool) (Accoun
 }
 
 type Domain struct {
-	Permissions       []string  `json:"permissions,omitempty"`
-	ID                string    `json:"id"`
-	AccountID         string    `json:"account_id"`
-	ProviderDomainID  string    `json:"provider_domain_id"`
-	Name              string    `json:"name"`
-	ASCIIName         string    `json:"ascii_name"`
-	Provider          string    `json:"provider"`
-	Category          string    `json:"category"`
-	Remark            string    `json:"remark"`
-	QuickloginEnabled bool      `json:"quicklogin_enabled"`
-	Hidden            bool      `json:"hidden"`
-	CreatedAt         time.Time `json:"created_at"`
+	Permissions         []string   `json:"permissions,omitempty"`
+	ID                  string     `json:"id"`
+	AccountID           string     `json:"account_id"`
+	ProviderDomainID    string     `json:"provider_domain_id"`
+	Name                string     `json:"name"`
+	ASCIIName           string     `json:"ascii_name"`
+	Provider            string     `json:"provider"`
+	Category            string     `json:"category"`
+	Remark              string     `json:"remark"`
+	QuickloginEnabled   bool       `json:"quicklogin_enabled"`
+	Hidden              bool       `json:"hidden"`
+	CreatedAt           time.Time  `json:"created_at"`
+	RegisteredAt        *time.Time `json:"registered_at,omitempty"`
+	ExpiresAt           *time.Time `json:"expires_at,omitempty"`
+	ExpiryNoticeEnabled bool       `json:"expiry_notice_enabled"`
 }
 
-const domainColumns = "d.id,d.account_id,d.provider_domain_id,d.name,d.ascii_name,a.provider,d.category,d.remark,d.quicklogin_enabled,d.hidden,d.created_at"
+const domainColumns = "d.id,d.account_id,d.provider_domain_id,d.name,d.ascii_name,a.provider,d.category,d.remark,d.quicklogin_enabled,d.hidden,d.created_at,d.registered_at,d.expires_at,d.expiry_notice_enabled"
 
 func scanDomain(row interface{ Scan(...any) error }) (Domain, error) {
 	var d Domain
-	err := row.Scan(&d.ID, &d.AccountID, &d.ProviderDomainID, &d.Name, &d.ASCIIName, &d.Provider, &d.Category, &d.Remark, &d.QuickloginEnabled, &d.Hidden, &d.CreatedAt)
+	err := row.Scan(&d.ID, &d.AccountID, &d.ProviderDomainID, &d.Name, &d.ASCIIName, &d.Provider, &d.Category, &d.Remark, &d.QuickloginEnabled, &d.Hidden, &d.CreatedAt, &d.RegisteredAt, &d.ExpiresAt, &d.ExpiryNoticeEnabled)
 	return d, err
 }
 func (s *Store) Domain(ctx context.Context, id string) (Domain, error) {
