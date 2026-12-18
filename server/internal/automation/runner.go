@@ -87,7 +87,7 @@ func (r *Runner) provider(ctx context.Context, p store.Principal, domainID, acti
 	if err != nil {
 		return d, nil, err
 	}
-	provider, err := dns.NewWithOptions(account.Provider, account.Config, d.ProviderDomainID, d.ASCIIName, dns.FactoryOptions{Client: client})
+	provider, err := dns.NewWithOptions(account.Provider, account.Config, d.ProviderDomainID, d.ASCIIName, dns.FactoryOptions{Client: client, LockResources: r.Store.LockResources})
 	return d, provider, err
 }
 func (r *Runner) check(ctx context.Context, j store.Job) error {

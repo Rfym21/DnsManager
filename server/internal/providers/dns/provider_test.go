@@ -156,7 +156,7 @@ func TestRoute53MarkerAndSiblingWrite(t *testing.T) {
 }
 func TestCatalogAndValidation(t *testing.T) {
 	list := Metadata()
-	if len(list) != 22 {
+	if len(list) != 23 {
 		t.Fatal(len(list))
 	}
 	for _, d := range list {

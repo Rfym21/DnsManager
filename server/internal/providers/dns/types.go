@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,22 +34,25 @@ type FormField struct {
 	Secret      bool              `json:"secret"`
 	Default     string            `json:"default,omitempty"`
 	Placeholder string            `json:"placeholder,omitempty"`
+	Help        string            `json:"help,omitempty"`
 	VisibleWhen map[string]string `json:"visible_when,omitempty"`
 	Options     []Option          `json:"options,omitempty"`
 }
 type Capabilities struct {
-	AliasRecord      bool `json:"alias_record"`
-	Status           bool `json:"status"`
-	Remark           int  `json:"remark"`
-	Redirect         bool `json:"redirect"`
-	Logs             bool `json:"logs"`
-	Weight           bool `json:"weight"`
-	ClientPagination bool `json:"client_pagination"`
-	CreateDomain     bool `json:"create_domain"`
-	Sort             bool `json:"sort"`
-	Groups           bool `json:"groups"`
-	Aliases          bool `json:"aliases"`
-	WeightGroups     bool `json:"weight_groups"`
+	AliasRecord      bool     `json:"alias_record"`
+	Status           bool     `json:"status"`
+	Remark           int      `json:"remark"`
+	Redirect         bool     `json:"redirect"`
+	Logs             bool     `json:"logs"`
+	Weight           bool     `json:"weight"`
+	ClientPagination bool     `json:"client_pagination"`
+	CreateDomain     bool     `json:"create_domain"`
+	Sort             bool     `json:"sort"`
+	Groups           bool     `json:"groups"`
+	Aliases          bool     `json:"aliases"`
+	WeightGroups     bool     `json:"weight_groups"`
+	RecordTypes      []string `json:"record_types,omitempty"`
+	ZoneTTL          bool     `json:"zone_ttl,omitempty"`
 }
 type Descriptor struct {
 	ID           string       `json:"id"`
@@ -165,6 +169,8 @@ type FactoryOptions struct {
 	Client   *http.Client
 	Endpoint string
 	Now      func() time.Time
+	// LockResources coordinates whole-zone writes across API and worker processes.
+	LockResources func(context.Context, []string) (func(), error)
 }
 type base struct {
 	kind             string
@@ -272,7 +278,11 @@ var safeRecordID = regexp.MustCompile("^[A-Za-z0-9_-]{1,128}$")
 
 // ValidateProviderRecord checks record data and platform-specific record types.
 func ValidateProviderRecord(r Record, zone string, caps Capabilities) error {
-	if strings.EqualFold(strings.TrimSpace(r.Type), "ALIAS") && !caps.AliasRecord {
+	typ := strings.ToUpper(strings.TrimSpace(r.Type))
+	if len(caps.RecordTypes) > 0 && !slices.Contains(caps.RecordTypes, typ) {
+		return fmt.Errorf("此平台不支持 %s 记录", typ)
+	}
+	if typ == "ALIAS" && !caps.AliasRecord {
 		return errors.New("此平台不支持 ALIAS 记录")
 	}
 	return ValidateRecord(r, zone)

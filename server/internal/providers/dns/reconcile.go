@@ -35,6 +35,24 @@ func DesiredEqual(a, b Record) bool {
 // ObserveMutation never writes. Exactly one complete matching record is needed
 // to confirm a create/update whose provider ID may change with its value.
 func ObserveMutation(ctx context.Context, p Provider, operation string, desired Record) (Record, bool, error) {
+	zoneTTL := p.Descriptor().Capabilities.ZoneTTL
+	if provider, ok := p.(*dynadot); ok {
+		// Match the DNS tuple the provider would write, including canonical names.
+		if prepared, err := provider.prepareRecord(desired); err == nil {
+			row := prepared.publicRecord(provider.zoneName, desired.TTL, 0)
+			desired.Name, desired.Type, desired.Value = row.Name, row.Type, row.Value
+			if len(desired.Values) == 1 {
+				desired.Values = []string{row.Value}
+			}
+		}
+	}
+	matchesDesired := func(current Record) bool {
+		target := desired
+		if zoneTTL && desired.TTL == 1 {
+			target.TTL = current.TTL
+		}
+		return DesiredEqual(current, target)
+	}
 	if operation != "create" {
 		current, err := p.GetRecord(ctx, desired.ID)
 		if err != nil && !errors.Is(err, ErrNotFound) {
@@ -48,7 +66,7 @@ func ObserveMutation(ctx context.Context, p Provider, operation string, desired 
 		case "remark":
 			return current, err == nil && current.Remark == desired.Remark, nil
 		case "update":
-			if err == nil && DesiredEqual(current, desired) {
+			if err == nil && matchesDesired(current) {
 				return current, true, nil
 			}
 			if err == nil {
@@ -66,7 +84,7 @@ func ObserveMutation(ctx context.Context, p Provider, operation string, desired 
 			return Record{}, false, err
 		}
 		for _, r := range rows.Rows {
-			if DesiredEqual(r, desired) {
+			if matchesDesired(r) {
 				matches++
 				found = r
 			}

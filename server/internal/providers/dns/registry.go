@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -26,6 +27,7 @@ func Metadata() []Descriptor {
 	out := make([]Descriptor, len(descriptors))
 	for i, d := range descriptors {
 		d.Implemented = implemented(d.ID)
+		d.Capabilities.RecordTypes = slices.Clone(d.Capabilities.RecordTypes)
 		switch d.ID {
 		case "aliyun", "henet", "powerdns", "spaceship":
 			d.Capabilities.AliasRecord = true
@@ -55,6 +57,8 @@ func Lookup(kind string) (Descriptor, bool) {
 }
 func implemented(kind string) bool {
 	switch kind {
+	case "dynadot":
+		return true
 	case "cloudflare", "aliyun", "dnspod", "powerdns", "aws", "dynv6", "spaceship", "dnsla", "namesilo", "west", "dnsmgr", "goedge", "technitium", "bt", "huawei", "baidu", "aliyunesa", "tencenteo", "huoshan", "jdcloud", "qingcloud", "henet":
 		return true
 	}
@@ -89,10 +93,17 @@ func NewWithOptions(kind string, cfg map[string]string, zoneID, zoneName string,
 	}
 	opts.Endpoint = strings.TrimSuffix(opts.Endpoint, "/")
 	b := &base{kind: kind, cfg: copyCfg, zoneID: zoneID, zoneName: zoneName, client: opts.Client, endpoint: opts.Endpoint, now: opts.Now}
+	if kind == "dynadot" {
+		client := *b.client
+		// The API key and even mutations travel in the query string.
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		b.client = &client
+		return &dynadot{base: b, lockResources: opts.LockResources}, nil
+	}
 	return newProvider(b)
 }
 
-var endpoints = map[string]string{"bt": "https://dmp.bt.cn", "dynv6": "https://dynv6.com/api/v2", "spaceship": "https://spaceship.dev/api/v1", "dnsla": "https://api.dns.la", "namesilo": "https://www.namesilo.com/api", "west": "https://api.west.cn/api/v2", "cloudflare": "https://api.cloudflare.com/client/v4", "aliyun": "https://alidns.aliyuncs.com", "dnspod": "https://dnspod.tencentcloudapi.com", "aws": "https://route53.amazonaws.com/2013-04-01", "qingcloud": "http://api.routewize.com", "henet": "https://dns.he.net", "huoshan": "https://open.volcengineapi.com", "jdcloud": "https://domainservice.jdcloud-api.com", "huawei": "https://dns.myhuaweicloud.com", "baidu": "https://dns.baidubce.com", "aliyunesa": "https://esa.cn-hangzhou.aliyuncs.com", "tencenteo": "https://teo.tencentcloudapi.com"}
+var endpoints = map[string]string{"dynadot": "https://api.dynadot.com", "bt": "https://dmp.bt.cn", "dynv6": "https://dynv6.com/api/v2", "spaceship": "https://spaceship.dev/api/v1", "dnsla": "https://api.dns.la", "namesilo": "https://www.namesilo.com/api", "west": "https://api.west.cn/api/v2", "cloudflare": "https://api.cloudflare.com/client/v4", "aliyun": "https://alidns.aliyuncs.com", "dnspod": "https://dnspod.tencentcloudapi.com", "aws": "https://route53.amazonaws.com/2013-04-01", "qingcloud": "http://api.routewize.com", "henet": "https://dns.he.net", "huoshan": "https://open.volcengineapi.com", "jdcloud": "https://domainservice.jdcloud-api.com", "huawei": "https://dns.myhuaweicloud.com", "baidu": "https://dns.baidubce.com", "aliyunesa": "https://esa.cn-hangzhou.aliyuncs.com", "tencenteo": "https://teo.tencentcloudapi.com"}
 
 func newProvider(b *base) (Provider, error) {
 	switch b.kind {

@@ -2,7 +2,7 @@
 
 面向自部署的 DNS、证书与自动化管理系统。新版采用 React 19 + TypeScript 和 Go，支持多用户、域名权限和旧 API 兼容。默认浅色，支持深色和系统主题；界面使用中性灰、细边框、编辑抽屉、命令面板、柔和光带和数据就绪后的退潮揭示。
 
-本项目基于上游 [netcccyun/dnsmgr](https://github.com/netcccyun/dnsmgr.git) 重构，当前功能对齐基准为提交 [`e10581732cf6df4551dd7d2b8bb89225363ab239`](https://github.com/netcccyun/dnsmgr/commit/e10581732cf6df4551dd7d2b8bb89225363ab239)，由 `UPSTREAM_COMMIT` 记录。
+本项目基于上游 [netcccyun/dnsmgr](https://github.com/netcccyun/dnsmgr.git) 重构，当前功能对齐基准为提交 [`24c9e1af7c0950a8d225666fcae5c0748397882a`](https://github.com/netcccyun/dnsmgr/commit/24c9e1af7c0950a8d225666fcae5c0748397882a)，由 `UPSTREAM_COMMIT` 记录。
 
 已有实例的数据由用户自行手动迁移：在新实例中重新配置账户、权限与自动化任务，并通过界面导入 DNS 记录或证书。项目不提供读取旧数据库的迁移工具。
 
@@ -13,7 +13,7 @@ API 契约为 [server/openapi.json](server/openapi.json)（OpenAPI 3.1），前�
 ## 功能
 
 - 多用户与逐域名读写权限、TOTP、可配置登录验证码、临时域名登录链接、Scoped PAT 和 CSRF。
-- 22 个 DNS 平台原生适配器：记录 CRUD、线路、TTL、平台支持的状态／备注／权重／分组／别名／日志；分页及全量导出。
+- 23 个 DNS 平台原生适配器（含 Dynadot）：记录 CRUD、线路、TTL、平台支持的状态／备注／权重／分组／别名／日志；分页及全量导出。
 - JSON、CSV、TSV、BIND、XLS/XLSX 导入预览；智能解析、跨域名搜索与原域名内批量编辑。
 - 平台创建新域名、批量登记与多选管理、到期筛选；解析高级筛选、逐记录权重、XLSX 导出及按主机名跨域名改值预览。
 - Cloudflare Custom Hostnames、Fallback Origin、DCV、TXT 目标、Tunnels、Ingress、CIDR/Hostname Routes 与 DNS 联动。

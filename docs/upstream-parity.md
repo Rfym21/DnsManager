@@ -2,7 +2,15 @@
 
 范围说明：本文件记录近期增量的实现与验收。2026-12-16 的[全量功能对照与补齐验收](full-feature-comparison.md)核查 107 项业务，并记录此前发现的 19 组差距的实现和验证结果。参数、配置与运维差异，以及真实平台联调边界均在该报告中列明。
 
-核对日期：2026-12-16。上游为 [netcccyun/dnsmgr](https://github.com/netcccyun/dnsmgr)，本次对齐前的基准为 b42dbcf88bccca287e9e9af53e87ba399a5ae295；完成核对、功能补齐和验证后，已将 `UPSTREAM_COMMIT` 及 README 中的当前基准更新为 e10581732cf6df4551dd7d2b8bb89225363ab239。后续对比从该提交开始。
+## 2026-12-18 · Dynadot
+
+同步上游 [#605](https://github.com/netcccyun/dnsmgr/pull/605)，基准更新为 [`24c9e1a`](https://github.com/netcccyun/dnsmgr/commit/24c9e1af7c0950a8d225666fcae5c0748397882a)。支持账户验证、域名列表和导入、解析记录增删改查，以及显性和隐性 URL 转发。域名需已使用 Dynadot DNS。TTL 由整个域名共享，单条编辑中的 `1` 表示保留现有 TTL。
+
+本地协议测试覆盖账户和记录查询、整组写回时保留无关记录、更新后的记录 ID、平台错误和结果未确认。浏览器通过隔离 SQLite 实例和模拟 Dynadot API 验证账户、域名导入和记录管理。使用真实账户的联调仍未进行。
+
+## 2026-12-16 · 前次核对
+
+上次从 `b42dbcf` 对齐到 `e105817`，完成以下功能补齐和验证。
 
 本项目已有多用户、逐域名权限、DNS 管理、旧 API、Cloudflare 增强、监控容灾、定时切换、优选 IP、证书签发与部署、通知、持久化任务及 SQLite 支持。本次在这些模块上补齐上游新增功能，并修正验证过程中发现的问题。
 

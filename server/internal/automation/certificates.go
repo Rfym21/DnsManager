@@ -573,7 +573,11 @@ func (c *challengeDNS) Present(ctx context.Context, ch certprovider.Challenge) (
 	if count != 1 {
 		return nil, store.ErrLeaseLost
 	}
-	record, err := provider.CreateRecord(ctx, dns.Record{Name: relative, Type: ch.Type, Value: ch.Value, TTL: max(ttl, 60), Line: line, Enabled: true})
+	ttl = max(ttl, 60)
+	if provider.Descriptor().Capabilities.ZoneTTL {
+		ttl = 1 // Keep the shared TTL when adding a temporary verification record.
+	}
+	record, err := provider.CreateRecord(ctx, dns.Record{Name: relative, Type: ch.Type, Value: ch.Value, TTL: ttl, Line: line, Enabled: true})
 	if err != nil {
 		return nil, err
 	}

@@ -266,7 +266,17 @@ func (a *API) cfHostname(w http.ResponseWriter, r *http.Request) {
 		if !a.decode(w, r, &req) {
 			return
 		}
-		for _, key := range []string{"hostname", "custom_origin_server"} {
+		requestedHostname := ""
+		if value, exists := req["hostname"]; exists && value != nil {
+			var err error
+			requestedHostname, err = cfNormalizeHostname(cfString(value), false)
+			if err != nil {
+				a.fail(w, r, 400, "invalid_hostname", err.Error())
+				return
+			}
+			delete(req, "hostname")
+		}
+		for _, key := range []string{"custom_origin_server"} {
 			if value, exists := req[key]; exists && value != nil {
 				if value == "" && key == "custom_origin_server" {
 					req[key] = nil
@@ -278,6 +288,45 @@ func (a *API) cfHostname(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				req[key] = name
+			}
+		}
+		if requestedHostname != "" {
+			currentRaw, err := c.call(r, http.MethodGet, path, nil)
+			if err != nil {
+				a.providerError(w, r, err)
+				return
+			}
+			current, err := cfParseMap(currentRaw)
+			if err != nil {
+				a.providerError(w, r, err)
+				return
+			}
+			if ssl, exists := req["ssl"]; exists {
+				update := cfObject(ssl)
+				if update == nil {
+					a.fail(w, r, 400, "invalid_ssl", "SSL配置格式不正确")
+					return
+				}
+				if err := cfValidateSSL(update); err != nil {
+					a.fail(w, r, 400, "invalid_ssl", err.Error())
+					return
+				}
+				req["ssl"] = cfMergeSSL(cfObject(current["ssl"]), update)
+			}
+			if strings.EqualFold(requestedHostname, cfString(current["hostname"])) {
+				requestedHostname = ""
+			} else {
+				result, err := a.cfRenameHostname(r, c, d, requestedHostname, req, path, current)
+				if err != nil {
+					a.providerError(w, r, err)
+					return
+				}
+				if err = a.cfAudit(r, "hostname.update", requestedHostname, d.ID, map[string]string{"previous_hostname": cfString(current["hostname"])}); err != nil {
+					a.internal(w, r, err)
+					return
+				}
+				send(w, 200, result)
+				return
 			}
 		}
 		if ssl, exists := req["ssl"]; exists {
@@ -316,6 +365,38 @@ func (a *API) cfHostname(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	send(w, 200, result)
+}
+
+func (a *API) cfRenameHostname(r *http.Request, c cfClient, d store.Domain, hostname string, update map[string]any, oldPath string, current map[string]any) (json.RawMessage, error) {
+	var err error
+	create := map[string]any{"hostname": hostname}
+	for _, key := range []string{"custom_metadata", "custom_origin_server", "custom_origin_sni", "ssl"} {
+		if value, ok := current[key]; ok {
+			create[key] = value
+		}
+	}
+	for key, value := range update {
+		create[key] = value
+	}
+	collection := "/zones/" + url.PathEscape(d.ProviderDomainID) + "/custom_hostnames"
+	created, err := c.call(r, http.MethodPost, collection, create)
+	if err != nil {
+		return nil, err
+	}
+	createdMap, err := cfParseMap(created)
+	if err != nil {
+		return nil, err
+	}
+	newID := cfString(createdMap["id"])
+	if newID == "" {
+		return nil, errors.New("Cloudflare未返回新主机名ID")
+	}
+	newPath := collection + "/" + url.PathEscape(newID)
+	if _, err = c.call(r, http.MethodDelete, oldPath, nil); err != nil {
+		_, _ = c.call(r, http.MethodDelete, newPath, nil)
+		return nil, fmt.Errorf("新主机名已创建，但旧主机名删除失败: %w", err)
+	}
+	return created, nil
 }
 func (a *API) cfRefreshHostname(w http.ResponseWriter, r *http.Request) {
 	d, c, ok := a.cfDomain(w, r)

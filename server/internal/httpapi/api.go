@@ -39,7 +39,7 @@ func New(s *store.Store, c config.Config) *API {
 		if err != nil {
 			return nil, err
 		}
-		return dns.NewWithOptions(kind, cfg, zoneID, zoneName, dns.FactoryOptions{Client: client})
+		return dns.NewWithOptions(kind, cfg, zoneID, zoneName, dns.FactoryOptions{Client: client, LockResources: s.LockResources})
 	}
 	a.updater = newReleaseUpdater()
 	a.Router.Use(middleware.RequestID, middleware.Recoverer, a.headers)

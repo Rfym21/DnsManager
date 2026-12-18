@@ -1414,6 +1414,50 @@
     }
   },
   {
+    "id": "dynadot",
+    "name": "Dynadot",
+    "category": "dns",
+    "implemented": true,
+    "fields": [
+      {
+        "name": "username",
+        "label": "账户名",
+        "type": "input",
+        "required": true,
+        "secret": false,
+        "placeholder": "用于区分多个 Dynadot 账户"
+      },
+      {
+        "name": "apikey",
+        "label": "API Key",
+        "type": "input",
+        "required": true,
+        "secret": true,
+        "placeholder": "Dynadot API 生产密钥",
+        "help": "在 Dynadot 的 Tools → API 开启 API，并将本服务的出口 IP 加入白名单。"
+      },
+      {
+        "name": "proxy",
+        "label": "使用代理服务器",
+        "type": "radio",
+        "required": false,
+        "secret": false,
+        "default": "0",
+        "options": [
+          { "value": "0", "label": "否" },
+          { "value": "1", "label": "是" }
+        ],
+        "visible_when": { "proxy_available": "1" }
+      }
+    ],
+    "capabilities": {
+      "redirect": true,
+      "client_pagination": true,
+      "record_types": ["A", "AAAA", "CNAME", "MX", "TXT", "SRV", "REDIRECT_URL", "FORWARD_URL"],
+      "zone_ttl": true
+    }
+  },
+  {
     "id": "dynv6",
     "name": "dynv6",
     "category": "dns",

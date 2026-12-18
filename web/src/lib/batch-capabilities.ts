@@ -7,6 +7,7 @@ export function matchRecordLine(lines:RecordCapabilities['lines'],value:string):
  const aliases:Record<string,string[]>={default:['默认','默认线路'],telecom:['电信','中国电信'],unicom:['联通','中国联通'],mobile:['移动','中国移动'],oversea:['海外','境外']};const names=aliases[value.toLowerCase()];return names?lines.find(l=>names.includes(l.name))?.id:undefined;
 }
 export function applyRecordCapabilities(record:DNSRecord,caps:RecordCapabilities,line:string):DNSRecord{
+ if(Array.isArray(caps.capabilities.record_types)&&!caps.capabilities.record_types.includes(record.type))throw new Error(`平台不支持 ${record.type} 记录`);
  if(record.type==='ALIAS'&&!caps.capabilities.alias_record)throw new Error('平台不支持 ALIAS 记录');
  if(['REDIRECT_URL','FORWARD_URL'].includes(record.type)&&!caps.capabilities?.redirect)throw new Error('平台不支持 URL 跳转记录');
  const lineID=matchRecordLine(caps.lines,line);if(lineID===undefined)throw new Error(`平台没有匹配线路「${line||'默认'}」`);
@@ -16,6 +17,7 @@ export function applyRecordCapabilities(record:DNSRecord,caps:RecordCapabilities
 
 const baseTypes=['A','AAAA','CNAME','MX','TXT','NS','SRV','CAA','PTR','HTTPS','SVCB','TLSA','DS','DNSKEY','SSHFP','SOA','NAPTR','URI','SPF','DNAME','ALIAS','ANAME','APP'];
 export function recordTypes(caps:Record<string,unknown>){
+ if(Array.isArray(caps.record_types))return caps.record_types.filter((type):type is string=>typeof type==='string');
  const types=baseTypes.filter(type=>type!=='ALIAS'||caps.alias_record);
  if(caps.redirect)types.push('REDIRECT_URL','FORWARD_URL');
  return types;

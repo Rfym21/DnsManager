@@ -321,6 +321,10 @@ func (a *API) legacyRecords(w http.ResponseWriter, r *http.Request) {
 			page = offset/limit + 1
 		}
 		opts := dns.ListOptions{Page: page, PageSize: limit, Keyword: strings.TrimSpace(v.Get("keyword")), Name: strings.TrimSpace(v.Get("subdomain")), Value: strings.TrimSpace(v.Get("value")), Type: v.Get("type"), Line: v.Get("line"), Sort: v.Get("sortName"), Desc: strings.EqualFold(v.Get("sortOrder"), "desc")}
+		clientPagination := p.Descriptor().Capabilities.ClientPagination
+		if clientPagination {
+			opts.Page, opts.PageSize = 1, 1000
+		}
 		if v.Get("status") != "" {
 			b := v.Get("status") == "1"
 			opts.Enabled = &b
@@ -339,7 +343,7 @@ func (a *API) legacyRecords(w http.ResponseWriter, r *http.Request) {
 		for _, rr := range data.Rows {
 			rows = append(rows, oldRecord(rr, names))
 		}
-		if p.Descriptor().Capabilities.ClientPagination {
+		if clientPagination {
 			send(w, 200, rows)
 		} else {
 			send(w, 200, map[string]any{"total": data.Total, "rows": rows})

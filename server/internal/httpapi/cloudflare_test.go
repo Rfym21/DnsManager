@@ -328,3 +328,112 @@ func TestCloudflareHostnameAndTXTValidation(t *testing.T) {
 		t.Fatal("CF missing ingress fallback accepted")
 	}
 }
+
+func cloudflareTestDomain(t *testing.T, server *httptest.Server) (*API, string, string, string) {
+	t.Helper()
+	a := testAPI(t)
+	_, token, csrf := testUser(t, a, "admin")
+	account, err := a.Store.SaveAccount(t.Context(), store.Account{Name: "CF rename", Provider: "cloudflare", Config: map[string]string{"api_url": server.URL, "api_token": "fixture"}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { a.Store.DB.Exec("DELETE FROM provider_accounts WHERE id=?", account.ID) })
+	domain, err := a.Store.AddDomain(t.Context(), store.Domain{AccountID: account.ID, Name: "example.invalid", ASCIIName: "example.invalid", ProviderDomainID: "zone"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { a.Store.DB.Exec("DELETE FROM domains WHERE id=?", domain.ID) })
+	a.DNSFactory = func(kind string, cfg map[string]string, zone, name string) (dns.Provider, error) {
+		return dns.NewWithOptions(kind, cfg, zone, name, dns.FactoryOptions{Client: server.Client(), Endpoint: server.URL})
+	}
+	return a, "/api/v1/domains/" + domain.ID, token, csrf
+}
+
+func TestCloudflareDNSRecordRename(t *testing.T) {
+	record := map[string]any{
+		"id": "r1", "name": "agent.example.invalid", "type": "A", "content": "192.0.2.1",
+		"ttl": 1, "proxied": true, "comment": "keep", "modified_on": "2026-12-18T01:00:00Z",
+	}
+	patches := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var result any = record
+		switch r.Method + " " + r.URL.Path {
+		case "GET /zones/zone/dns_records":
+			result = []any{record}
+		case "GET /zones/zone/dns_records/r1":
+		case "PATCH /zones/zone/dns_records/r1":
+			patches++
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+				return
+			}
+			if body["name"] != "www.example.invalid" || body["content"] != record["content"] || body["ttl"] != float64(1) || body["proxied"] != true || body["comment"] != "keep" {
+				t.Errorf("unexpected DNS change: %v", body)
+			}
+			record["name"] = body["name"]
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		json.NewEncoder(w).Encode(map[string]any{"success": true, "result": result})
+	}))
+	defer server.Close()
+	a, base, token, csrf := cloudflareTestDomain(t, server)
+	list := requestAPI(a, "GET", base+"/records", token, csrf, nil)
+	var page struct{ Items []dns.Record }
+	if list.Code != 200 || json.Unmarshal(list.Body.Bytes(), &page) != nil || len(page.Items) != 1 || page.Items[0].Version == "" || page.Items[0].Name != "agent" {
+		t.Fatal(list.Code, list.Body.String())
+	}
+	edit := page.Items[0]
+	edit.Name = "www.example.invalid"
+	updated := requestAPI(a, "PATCH", base+"/records/r1", token, csrf, edit)
+	if updated.Code != 200 || patches != 1 {
+		t.Fatalf("rename: %d %s, patches=%d", updated.Code, updated.Body.String(), patches)
+	}
+	stale := requestAPI(a, "PATCH", base+"/records/r1", token, csrf, edit)
+	if stale.Code != 409 || patches != 1 {
+		t.Fatalf("stale edit: %d %s, patches=%d", stale.Code, stale.Body.String(), patches)
+	}
+}
+
+func TestCloudflareHostnameRenameCreatesThenDeletes(t *testing.T) {
+	var methods []string
+	var paths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		methods = append(methods, r.Method)
+		paths = append(paths, r.URL.Path)
+		var result any
+		switch {
+		case r.Method == http.MethodGet:
+			result = map[string]any{"id": "old-id", "hostname": "agent.example.com", "ssl": map[string]any{"method": "txt", "type": "dv", "settings": map[string]any{"min_tls_version": "1.2"}}, "custom_origin_server": "origin.example.com"}
+		case r.Method == http.MethodPost:
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			if body["hostname"] != "www.example.com" || body["custom_origin_server"] != "new-origin.example.com" {
+				t.Fatalf("unexpected replacement payload: %#v", body)
+			}
+			result = map[string]any{"id": "new-id", "hostname": "www.example.com"}
+		case r.Method == http.MethodDelete:
+			result = map[string]any{"id": "old-id"}
+		default:
+			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		json.NewEncoder(w).Encode(map[string]any{"success": true, "result": result})
+	}))
+	defer server.Close()
+	c := cfClient{client: server.Client(), config: map[string]string{"api_url": server.URL, "api_token": "fixture"}}
+	req := httptest.NewRequest(http.MethodPatch, "http://local", nil)
+	result, err := (&API{}).cfRenameHostname(req, c, store.Domain{ProviderDomainID: "zone"}, "www.example.com", map[string]any{"custom_origin_server": "new-origin.example.com"}, "/zones/zone/custom_hostnames/old-id", map[string]any{"ssl": map[string]any{"method": "txt"}, "custom_origin_server": "origin.example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(result, &body); err != nil || body["id"] != "new-id" {
+		t.Fatalf("unexpected result %s", result)
+	}
+	if strings.Join(methods, ",") != "POST,DELETE" || strings.Join(paths, ",") != "/zones/zone/custom_hostnames,/zones/zone/custom_hostnames/old-id" {
+		t.Fatalf("unexpected rename sequence %v %v", methods, paths)
+	}
+}

@@ -1081,6 +1081,19 @@
           "logs": {
             "type": "boolean"
           },
+          "record_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "redirect": {
             "type": "boolean"
           },
@@ -1097,6 +1110,9 @@
             "type": "boolean"
           },
           "weight_groups": {
+            "type": "boolean"
+          },
+          "zone_ttl": {
             "type": "boolean"
           }
         },
@@ -1186,6 +1202,9 @@
                   "additionalProperties": false,
                   "properties": {
                     "default": {
+                      "type": "string"
+                    },
+                    "help": {
                       "type": "string"
                     },
                     "label": {

@@ -20,6 +20,8 @@ type challengeFixtureProvider struct {
 	interrupt        bool
 }
 
+func (p *challengeFixtureProvider) Descriptor() dns.Descriptor { return dns.Descriptor{} }
+
 func (p *challengeFixtureProvider) ListRecords(_ context.Context, o dns.ListOptions) (dns.RecordPage, error) {
 	if o.Page > 1 {
 		return dns.RecordPage{Rows: []dns.Record{}}, nil
