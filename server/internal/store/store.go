@@ -26,7 +26,30 @@ func (s *Store) Close() error {
 	return s.DB.Close()
 }
 
+// Open verifies the supplied key without migrating or adding application rows.
 func Open(ctx context.Context, dsn string, box *cryptobox.Box) (*Store, error) {
+	if box == nil {
+		return nil, errors.New("master key is required")
+	}
+	return open(ctx, dsn, box, OpenOptions{})
+}
+
+// OpenOptions controls initialization of a database using a private key file.
+type OpenOptions struct {
+	MasterKeyFile string
+	Migrate       bool // Allow key creation on a new installation and run schema migrations.
+	StartService  bool // Bind the verified key before starting the API or worker.
+}
+
+// OpenWithKeyFile checks the database and key before allowing any service writes.
+func OpenWithKeyFile(ctx context.Context, dsn string, opts OpenOptions) (*Store, error) {
+	if opts.MasterKeyFile == "" {
+		return nil, errors.New("master key file is required")
+	}
+	return open(ctx, dsn, nil, opts)
+}
+
+func open(ctx context.Context, dsn string, box *cryptobox.Box, opts OpenOptions) (*Store, error) {
 	db, err := database.Open(ctx, dsn)
 	if err != nil {
 		return nil, err
@@ -41,7 +64,12 @@ func Open(ctx context.Context, dsn string, box *cryptobox.Box) (*Store, error) {
 	locks.SetMaxOpenConns(64)
 	locks.SetMaxIdleConns(5)
 	locks.SetConnMaxIdleTime(time.Minute)
-	return &Store{DB: db, LockDB: locks, Box: box}, nil
+	s := &Store{DB: db, LockDB: locks, Box: box}
+	if err = s.initialize(ctx, opts); err != nil {
+		s.Close()
+		return nil, err
+	}
+	return s, nil
 }
 
 func (s *Store) Migrate(ctx context.Context) error {
@@ -50,6 +78,11 @@ func (s *Store) Migrate(ctx context.Context) error {
 		return err
 	}
 	defer release()
+	return s.migrate(ctx)
+}
+
+// migrate requires the schema lock.
+func (s *Store) migrate(ctx context.Context) error {
 	files, err := migrations.FilesFor(string(s.Dialect()))
 	if err != nil {
 		return err
@@ -131,6 +164,9 @@ func (s *Store) Setting(ctx context.Context, name string, target any) error {
 }
 
 func (s *Store) SaveSetting(ctx context.Context, name string, value any) error {
+	if name == MasterKeySetting {
+		return errors.New("cannot change the database master key binding")
+	}
 	ciphertext, err := s.Encrypt("setting:"+name, value)
 	if err != nil {
 		return err

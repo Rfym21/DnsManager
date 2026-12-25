@@ -38,7 +38,7 @@ func (r *Runner) cleanup(ctx context.Context) error {
 		{"DELETE FROM settings WHERE name LIKE 'captcha_used:%' AND updated_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY) LIMIT 500", nil},
 		{"DELETE FROM worker_heartbeats WHERE last_seen<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY) LIMIT 500", nil},
 		{"DELETE FROM audit_events WHERE created_at<? LIMIT 500", []any{audit}},
-		{"DELETE FROM jobs WHERE state IN ('succeeded','failed','cancelled','partial') AND updated_at<? AND NOT EXISTS(SELECT 1 FROM business_events b WHERE b.event_key LIKE CONCAT('%',jobs.id,'%') AND b.dispatched_at IS NULL) LIMIT 100", []any{jobs}},
+		{"DELETE FROM jobs WHERE updated_at<? AND (state IN ('succeeded','failed','cancelled') OR (state='partial' AND kind<>'deployments')) AND NOT EXISTS(SELECT 1 FROM business_events b WHERE b.event_key LIKE CONCAT('%',jobs.id,'%') AND b.dispatched_at IS NULL) LIMIT 100", []any{jobs}},
 		{"DELETE FROM notification_outbox WHERE state='sent' AND updated_at<? LIMIT 500", []any{jobs}},
 		{"DELETE FROM business_events WHERE dispatched_at IS NOT NULL AND created_at<? LIMIT 500", []any{jobs}},
 	} {

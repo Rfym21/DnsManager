@@ -210,6 +210,25 @@ func splitLines(value string) []string {
 }
 func md5hex(value string) string    { hash := md5.Sum([]byte(value)); return hex.EncodeToString(hash[:]) }
 func sha256hex(value []byte) string { hash := sha256.Sum256(value); return hex.EncodeToString(hash[:]) }
+
+// ChainDigest identifies the ordered DER certificates, ignoring PEM formatting
+// and non-certificate blocks. For a leaf alone this is its usual fingerprint.
+func ChainDigest(chain string) string {
+	h := sha256.New()
+	rest := []byte(chain)
+	for {
+		block, tail := pem.Decode(rest)
+		if block == nil {
+			break
+		}
+		if block.Type == "CERTIFICATE" {
+			h.Write(block.Bytes)
+		}
+		rest = tail
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
 func parsePair(chain, key string) (*x509.Certificate, []*x509.Certificate, any, error) {
 	pair, err := tls.X509KeyPair([]byte(chain), []byte(key))
 	if err != nil {
@@ -266,6 +285,8 @@ func batch(ctx context.Context, targets []string, info Info, execute func(string
 	}
 	results := []ItemResult{}
 	failed := 0
+	var retryable error
+	retryableCount := 0
 	unknown := false
 	for _, target := range targets {
 		if err := ctx.Err(); err != nil {
@@ -276,18 +297,28 @@ func batch(ctx context.Context, targets []string, info Info, execute func(string
 		if err != nil {
 			item.Error = err.Error()
 			failed++
-			var rejected *RejectedError
-			var safe interface{ SafeToRetry() bool }
+			var rejected interface {
+				ConfirmedRejection() bool
+				SafeToRetry() bool
+			}
+			var uncertain interface{ UnknownResult() bool }
 			var partial *PartialError
 			if errors.As(err, &partial) {
 				unknown = unknown || partial.Unknown
-			} else if !errors.As(err, &rejected) && !errors.As(err, &safe) {
+			} else if !errors.As(err, &rejected) || !rejected.ConfirmedRejection() || (errors.As(err, &uncertain) && uncertain.UnknownResult()) {
 				unknown = true
+			} else if rejected.SafeToRetry() {
+				retryable = err
+				retryableCount++
 			}
 		}
 		results = append(results, item)
 	}
 	info["results"] = results
+	// The runner still checks for earlier accepted writes outside this batch.
+	if retryableCount == len(results) {
+		return info, retryable
+	}
 	if failed > 0 {
 		return info, &PartialError{Succeeded: len(results) - failed, Failed: failed, Unknown: unknown}
 	}

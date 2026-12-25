@@ -10,12 +10,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/dns-manager/dnsmgr/server/internal/automation"
 	"github.com/dns-manager/dnsmgr/server/internal/config"
-	"github.com/dns-manager/dnsmgr/server/internal/cryptobox"
 	"github.com/dns-manager/dnsmgr/server/internal/httpapi"
 	"github.com/dns-manager/dnsmgr/server/internal/store"
 )
@@ -43,8 +44,15 @@ func run() error {
 		fmt.Printf("dnsmgr %s\n", version)
 		return nil
 	}
+	var archive backupOptions
+	var err error
 	switch command {
-	case "run", "serve", "worker", "migrate", "backup", "restore", "recover":
+	case "backup", "restore":
+		archive, err = parseBackupOptions(flags.Args())
+		if err != nil {
+			return err
+		}
+	case "run", "serve", "worker", "migrate", "recover":
 	default:
 		return fmt.Errorf("unknown command %q", command)
 	}
@@ -52,39 +60,36 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if command == "restore" {
-		if _, err = os.Stat(cfg.MasterKeyFile); err != nil {
-			return errors.New("restore requires the existing MASTER_KEY_FILE")
+	// Opening a SQLite DSN normally creates the file. A typo in a backup or
+	// restore command, including a preview, must not initialize a new target.
+	if (command == "backup" || command == "restore") && strings.HasPrefix(strings.ToLower(cfg.DSN), "sqlite:") {
+		path := filepath.FromSlash(cfg.DSN[len("sqlite:"):])
+		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+			return errors.New("backup and restore require an existing migrated SQLite database")
 		}
-	}
-	box, err := cryptobox.LoadOrCreate(cfg.MasterKeyFile)
-	if err != nil {
-		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	s, err := store.Open(ctx, cfg.DSN, box)
+	s, err := store.OpenWithKeyFile(ctx, cfg.DSN, store.OpenOptions{
+		MasterKeyFile: cfg.MasterKeyFile,
+		Migrate:       command == "run" || command == "migrate",
+		StartService:  command == "run" || command == "serve" || command == "worker",
+	})
 	if err != nil {
 		return err
 	}
 	defer s.Close()
 	if command == "backup" || command == "restore" {
-		return backupCommand(ctx, s, box, flags.Args())
+		return archive.execute(ctx, s, s.Box)
 	}
 	if command == "recover" {
 		return recoverUser(ctx, s, flags.Args()[1:])
 	}
 	if command == "migrate" {
-		if err = s.Migrate(ctx); err != nil {
-			return err
-		}
 		slog.Info("schema migrations completed")
 		return nil
 	}
 	if command == "run" {
-		if err = s.Migrate(ctx); err != nil {
-			return fmt.Errorf("database migration: %w", err)
-		}
 		slog.Info("database schema ready")
 		return runCombined(ctx, s, cfg)
 	}

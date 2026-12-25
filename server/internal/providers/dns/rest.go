@@ -187,6 +187,9 @@ func (x *restProvider) normalize(m map[string]any) Record {
 		value = str(m, "cname")
 	case "TXT":
 		value = str(m, "value")
+		if value == "" {
+			value = strings.Join(stringValues(m, "strings"), "")
+		}
 	case "PTR":
 		value = str(m, "pointer")
 	case "NS":
@@ -204,6 +207,64 @@ func (x *restProvider) normalize(m map[string]any) Record {
 	r.ID = setID(r.Name, r.Type, value)
 	return r
 }
+
+// Spaceship paginates the entire zone. Count matches across all provider pages
+// but retain only the requested window. Unfiltered reads can seek directly.
+func (x *restProvider) spaceshipRecords(ctx context.Context, o ListOptions) (RecordPage, error) {
+	const batchSize = 100
+	filtered := o.Name != "" || o.Type != "" || o.Keyword != "" || o.Value != "" || o.Line != "" || o.Enabled != nil
+	start := (o.Page - 1) * o.PageSize
+	skip := start
+	if filtered {
+		skip = 0
+	}
+	result := RecordPage{Rows: []Record{}}
+	for page := 0; page < 10000; page++ {
+		take := batchSize
+		if !filtered {
+			take = min(take, o.PageSize-len(result.Rows))
+		}
+		q := url.Values{"take": {strconv.Itoa(take)}, "skip": {strconv.Itoa(skip)}}
+		data, err := x.request(ctx, "GET", "/dns/records/"+pathID(x.zoneName), q, nil)
+		if err != nil {
+			return RecordPage{}, err
+		}
+		payload := mapData(data)
+		total, err := strconv.Atoi(str(payload, "total"))
+		items, ok := payload["items"].([]any)
+		if err != nil || total < 0 || !ok || len(items) == 0 && skip < total {
+			return RecordPage{}, responseError(x.kind, 200, false, "incomplete Spaceship record page")
+		}
+		for _, item := range items {
+			m, ok := item.(map[string]any)
+			if !ok {
+				return RecordPage{}, responseError(x.kind, 200, false, "invalid Spaceship record")
+			}
+			r := x.normalize(m)
+			if filtered {
+				if !recordMatches(r, o) {
+					continue
+				}
+				result.Total++
+				if result.Total <= start {
+					continue
+				}
+			}
+			if len(result.Rows) < o.PageSize {
+				result.Rows = append(result.Rows, r)
+			}
+		}
+		skip += len(items)
+		if !filtered {
+			result.Total = total
+		}
+		if skip >= total || !filtered && len(result.Rows) == o.PageSize {
+			return result, nil
+		}
+	}
+	return RecordPage{}, errors.New("Spaceship record pagination limit exceeded")
+}
+
 func (x *restProvider) ListRecords(ctx context.Context, o ListOptions) (RecordPage, error) {
 	o = normalizedOptions(o)
 	path := ""
@@ -216,9 +277,7 @@ func (x *restProvider) ListRecords(ctx context.Context, o ListOptions) (RecordPa
 		}
 		path = "/zones/" + pathID(zone) + "/records"
 	case "spaceship":
-		path = "/dns/records/" + pathID(x.zoneName)
-		q.Set("take", strconv.Itoa(o.PageSize))
-		q.Set("skip", strconv.Itoa((o.Page-1)*o.PageSize))
+		return x.spaceshipRecords(ctx, o)
 	case "dnsla":
 		path = "/api/recordList"
 		q.Set("domainId", x.zoneID)
@@ -247,10 +306,6 @@ func (x *restProvider) ListRecords(ctx context.Context, o ListOptions) (RecordPa
 	}
 	raw := listData(data)
 	total := len(raw)
-	if x.kind == "spaceship" {
-		raw = arr(mapData(data), "items")
-		total = integer(mapData(data), "total")
-	}
 	if x.kind == "dnsla" {
 		raw = arr(mapData(data), "results")
 		total = integer(mapData(data), "total")

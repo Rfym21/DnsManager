@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/dns-manager/dnsmgr/server/internal/automation"
 	"github.com/dns-manager/dnsmgr/server/internal/redaction"
 	"github.com/go-chi/chi/v5/middleware"
 )
@@ -17,6 +18,7 @@ type deploymentResolutionRequest struct {
 	Reason     string `json:"reason"`
 }
 type deploymentSubmissionMarker struct {
+	automation.DeploymentVersion
 	JobID       string `json:"job_id"`
 	Fingerprint string `json:"fingerprint"`
 }
@@ -98,10 +100,21 @@ func (a *API) resolveDeploymentJob(w http.ResponseWriter, r *http.Request) {
 	}
 	marker, hasMarker := deploymentMarker(info)
 	jobMarker, hasJobMarker := deploymentMarker(checkpoint)
+	// Older schedulers could enqueue a second job while a partial deployment
+	// was waiting for review. This exact guard ran before any submission.
+	// Only permit no-write after the original job has been resolved, and
+	// leave the original resolution and provider receipts untouched.
+	previous, _ := data["last_resolution"].(map[string]any)
+	originalID, _ := previous["job_id"].(string)
+	_, objectPending := info["_dnsmgr_submit"]
+	blocked := req.Resolution == "confirmed_no_write" && currentState == "unknown" &&
+		!objectPending && !checkpointCipher.Valid && (len(j.Result) == 0 || string(j.Result) == "null") &&
+		j.ErrorCode == "result_unknown" && j.ErrorMessage == "上次部署已提交但结果未确认，请核对外部平台后处理" &&
+		originalID != "" && originalID != j.ID && (previous["resolution"] == "confirmed_success" || previous["resolution"] == "confirmed_no_write")
 	if !hasMarker && hasJobMarker {
 		marker, hasMarker = jobMarker, true
 	}
-	if !hasMarker || marker.JobID != j.ID || (hasJobMarker && jobMarker != marker) {
+	if !blocked && (!hasMarker || marker.JobID != j.ID || (hasJobMarker && jobMarker != marker)) {
 		a.fail(w, r, 409, "submission_mismatch", "部署提交标记与此任务不匹配，请保留现场并核对原始任务")
 		return
 	}
@@ -118,11 +131,11 @@ func (a *API) resolveDeploymentJob(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
-	if certificate.Fingerprint != marker.Fingerprint {
+	if !blocked && certificate.Fingerprint != marker.Fingerprint {
 		a.fail(w, r, 409, "submission_mismatch", "证书代次已改变，不能把旧提交核对结果应用于新证书")
 		return
 	}
-	if req.Resolution == "confirmed_no_write" {
+	if !blocked && req.Resolution == "confirmed_no_write" {
 		result := map[string]any{}
 		if resultCipher.Valid {
 			if err = a.Store.Decrypt("job-result:"+j.ID, resultCipher.String, &result); err != nil {
@@ -177,14 +190,23 @@ func (a *API) resolveDeploymentJob(w http.ResponseWriter, r *http.Request) {
 		state = "succeeded"
 		data["deployed_fingerprint"] = marker.Fingerprint
 		data["last_run"] = now
+		marker.DeploymentVersion.Save(info)
 	}
 	resolution := map[string]any{"resolution": req.Resolution, "reason": req.Reason, "actor_id": principal(r).User.ID, "job_id": j.ID, "fingerprint": marker.Fingerprint, "resolved_at": now}
-	data["info"] = info
-	data["last_resolution"] = resolution
-	objectCipher, err = a.Store.Encrypt("object:"+j.ResourceID, data)
-	if err != nil {
-		a.internal(w, r, err)
-		return
+	if blocked {
+		resolution["blocked_by"] = originalID
+	} else {
+		data["info"] = info
+		data["last_resolution"] = resolution
+		objectCipher, err = a.Store.Encrypt("object:"+j.ResourceID, data)
+		if err != nil {
+			a.internal(w, r, err)
+			return
+		}
+		if _, err = tx.ExecContext(r.Context(), "UPDATE objects SET data_ciphertext=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?", objectCipher, j.ResourceID); err != nil {
+			a.internal(w, r, err)
+			return
+		}
 	}
 	checkpointEnc, err := a.Store.Encrypt("job-checkpoint:"+j.ID, checkpoint)
 	if err != nil {
@@ -193,10 +215,6 @@ func (a *API) resolveDeploymentJob(w http.ResponseWriter, r *http.Request) {
 	}
 	resultEnc, err := a.Store.Encrypt("job-result:"+j.ID, map[string]any{"resolution": resolution, "fingerprint": marker.Fingerprint})
 	if err != nil {
-		a.internal(w, r, err)
-		return
-	}
-	if _, err = tx.ExecContext(r.Context(), "UPDATE objects SET data_ciphertext=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?", objectCipher, j.ResourceID); err != nil {
 		a.internal(w, r, err)
 		return
 	}

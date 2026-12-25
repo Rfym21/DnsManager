@@ -103,9 +103,7 @@ func (r *Runner) optimize(ctx context.Context, j store.Job) (any, error) {
 	if d.TTL < 1 {
 		d.TTL = 600
 	}
-	if d.Line == "" {
-		d.Line = "default"
-	}
+	d.Line = customOptimizationLine(provider.Descriptor().ID, d.Line)
 	d.LastRun = time.Now().UTC()
 	d.LastIPs = ips
 	cache := map[string][]dns.Record{}
@@ -120,6 +118,18 @@ func (r *Runner) optimize(ctx context.Context, j store.Job) (any, error) {
 	r.Store.Audit(ctx, j.OwnerID, "optimization.plan", "domain", zone.ID, zone.ID, "", map[string]any{"job_id": j.ID, "operations": len(plan.Mutations)})
 	return r.executeOptimizationPlan(ctx, j, o, provider, plan)
 }
+
+func customOptimizationLine(provider, line string) string {
+	if line != "" && line != "default" {
+		return line
+	}
+	// Some providers use an empty ID for the default line.
+	if native, ok := optimizationLines[provider]["DEF"]; ok {
+		return native
+	}
+	return "default"
+}
+
 func parseIPs(b []byte, family string) []string {
 	var values any
 	if json.Unmarshal(b, &values) != nil {

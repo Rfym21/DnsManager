@@ -26,6 +26,12 @@ func Value(value any) any {
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for key, item := range v {
+			// Keep internal deployment versions in encrypted state only. The
+			// original submission marker and public leaf fingerprint stay visible.
+			switch key {
+			case "_dnsmgr_chain", "_dnsmgr_destination", "_dnsmgr_legacy_chain", "chain_digest", "destination_revision":
+				continue
+			}
 			if Key(key) {
 				out[key] = ""
 			} else {

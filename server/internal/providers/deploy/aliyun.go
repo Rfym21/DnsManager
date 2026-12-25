@@ -305,10 +305,13 @@ func (p *aliyunProvider) Deploy(ctx context.Context, chain, key string, target T
 	default:
 		return info, fmt.Errorf("unknown Aliyun deployment product %q", product)
 	}
-	fingerprint := sha256hex(leaf.Raw)
+	fingerprint := ChainDigest(chain)
+	name = target.chainName(name, chain)
 	id := text(info["cert_id"])
-	if text(info["certificate_fingerprint"]) != fingerprint || text(info["cert_region"]) != region {
+	if target.ChainChanged || text(info["certificate_fingerprint"]) != fingerprint || text(info["cert_region"]) != region {
 		id = ""
+	} else if saved := text(info["cert_name"]); saved != "" {
+		name = saved
 	}
 	if id == "" {
 		host := "cas.aliyuncs.com"
@@ -322,7 +325,7 @@ func (p *aliyunProvider) Deploy(ctx context.Context, chain, key string, target T
 		serial := strings.TrimLeft(strings.ToLower(leaf.SerialNumber.Text(16)), "0")
 		for _, raw := range anyList(orders["CertificateOrderList"]) {
 			item := obj(raw)
-			if strings.TrimLeft(strings.ToLower(text(item["SerialNo"])), "0") == serial {
+			if !target.ChainChanged && strings.TrimLeft(strings.ToLower(text(item["SerialNo"])), "0") == serial {
 				id = text(item["CertificateId"])
 				if text(item["Name"]) != "" {
 					name = text(item["Name"])

@@ -41,6 +41,28 @@ type Logger func(context.Context, string, map[string]any)
 type Target struct {
 	Config  map[string]string `json:"config"`
 	Domains []string          `json:"domains"`
+	// ChainChanged means leaf-only remote lookups cannot prove an exact match.
+	ChainChanged bool `json:"-"`
+}
+
+// For providers that look up a certificate by name, alternate chains share
+// the same subject and issuance date. Distinguish these uploads explicitly.
+func (t Target) chainName(name, chain string) string {
+	if t.ChainChanged {
+		return name + "-" + ChainDigest(chain)[:12]
+	}
+	return name
+}
+
+// DestinationChanged compares account routing fields without using secrets as
+// identifiers. A credential rotation alone must not redeploy every certificate.
+func DestinationChanged(provider string, before, after map[string]string) bool {
+	for _, key := range []string{"url", "endpoint", "host", "port", "path", "region", "username", "email", "api_user", "account"} {
+		if before[key] != after[key] {
+			return true
+		}
+	}
+	return provider == "k8s" && kubeEndpoint(before["kubeconfig"]) != kubeEndpoint(after["kubeconfig"])
 }
 
 // Info contains provider resource identities/checkpoints; encrypt any secret payloads.
@@ -81,6 +103,18 @@ func renewedInfo(prior Info, fingerprint string, identities ...string) Info {
 		}
 	}
 	info["fingerprint"] = fingerprint
+	return info
+}
+
+// Before full-chain tracking, a stored fingerprint could represent the leaf
+// alone. Even a change to a leaf-only chain must discard those cached IDs.
+func (t Target) chainInfo(prior Info, chain string, identities ...string) Info {
+	info := renewedInfo(prior, ChainDigest(chain), identities...)
+	if t.ChainChanged {
+		for _, key := range identities {
+			delete(info, key)
+		}
+	}
 	return info
 }
 func persist(ctx context.Context, opts Options, info Info) error {

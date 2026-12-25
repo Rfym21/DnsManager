@@ -16723,7 +16723,7 @@
     },
     "/api/v1/domains/{id}/records-export": {
       "get": {
-        "description": "需要目标域名 dns:read 授权及 Bearer dns:read scope；管理员、受限用户与独立域名会话均按当前权限核对。",
+        "description": "需要目标域名 dns:read 授权及 Bearer dns:read scope；管理员、受限用户与独立域名会话均按当前权限核对。total 为平台记录数。多值记录按值分行，rrset 和 rrset_size 分别标识组号和组内记录值数量。展开后最多 10 万行。",
         "operationId": "get_api_v1_domains_id_records_export",
         "parameters": [
           {
@@ -16943,8 +16943,10 @@
                 }
               }
             },
-            "description": "可能的错误码: unsupported_capability。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
+            "description": "可能的错误码: export_cell_limit, invalid_record_set, unsupported_capability。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。",
             "x-error-codes": [
+              "export_cell_limit",
+              "invalid_record_set",
               "unsupported_capability"
             ]
           },
@@ -18428,6 +18430,14 @@
           },
           {
             "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "order",
             "required": false,
             "schema": {
@@ -18494,6 +18504,14 @@
           {
             "in": "query",
             "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
             "required": false,
             "schema": {
               "type": "string"
@@ -18737,7 +18755,7 @@
     },
     "/api/v1/jobs/{id}/cancel": {
       "post": {
-        "description": "读取任务权限基础上需 dns:write 或 admin scope；恢复动作再次核对全部域名写权限，非 DNS 批次需管理员。只有 failed/partial/unknown 可恢复，unknown 外部结果先核对。取消在安全边界生效；已完成的平台副作用不会回滚。",
+        "description": "读取任务权限基础上需 dns:write 或 admin scope；恢复动作再次核对全部域名写权限，非 DNS 批次需管理员。只有 failed/partial/unknown 可恢复，unknown 外部结果先核对。取消在安全边界生效，已完成的平台写入不会回滚。执行器退出后，其他 Worker 可在租约到期后处理取消请求。存在未核对的外部操作时可能转为 unknown。",
         "operationId": "post_api_v1_jobs_id_cancel",
         "parameters": [
           {
@@ -18857,7 +18875,7 @@
     },
     "/api/v1/jobs/{id}/events": {
       "get": {
-        "description": "需 dns:read 或 admin scope；仅任务所有者或管理员，独立会话仅本域名。每个任务涉及的所有域名重新核对 dns:read；非 DNS 批次需管理员凭据。每秒复核当前身份、会话/Token及域名授权；撤权或任务终态关闭。反向代理需关闭缓冲。",
+        "description": "需 dns:read 或 admin scope；仅任务所有者或管理员，独立会话仅本域名。每个任务涉及的所有域名重新核对 dns:read；非 DNS 批次需管理员凭据。每批日志复核当前身份、会话或 Token 及域名授权。撤权后关闭连接。任务结束后发完剩余日志，再发送终态并关闭连接。反向代理需关闭缓冲。",
         "operationId": "get_api_v1_jobs_id_events",
         "parameters": [
           {
@@ -18985,7 +19003,7 @@
     },
     "/api/v1/jobs/{id}/logs": {
       "get": {
-        "description": "需 dns:read 或 admin scope；仅任务所有者或管理员，独立会话仅本域名。每个任务涉及的所有域名重新核对 dns:read；非 DNS 批次需管理员凭据。",
+        "description": "需 dns:read 或 admin scope；仅任务所有者或管理员，独立会话仅本域名。每个任务涉及的所有域名重新核对 dns:read；非 DNS 批次需管理员凭据。按日志 ID 升序返回最多 200 条。以末条日志的字符串 ID 作为下一次请求的 after 参数，直到读完。",
         "operationId": "get_api_v1_jobs_id_logs",
         "parameters": [
           {
@@ -19248,7 +19266,7 @@
     },
     "/api/v1/jobs/{id}/resolve": {
       "post": {
-        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。仅 deployments 的 unknown/partial；reason 必填1–1000字，不得含PEM，实际凭据与证书材料存储前脱敏。核对结论只适用于原job提交marker和当前证书fingerprint；confirmed_success 标记succeeded，confirmed_no_write 标记failed后可retry；已有目标确认成功时拒绝无写入结论（409 partial_write_confirmed）。事务保存对象、任务、审计与事件，不发起供应商请求。",
+        "description": "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。仅处理 deployments 的 unknown/partial 任务。reason 必填 1–1000 字，不得含 PEM，存储前脱敏凭据和证书材料。核对时校验原任务提交标记与当前证书指纹。confirmed_success 标记为 succeeded，confirmed_no_write 标记为 failed 后可重试。已有目标确认成功时拒绝无写入结论（409 partial_write_confirmed）。旧版因前次提交未核对而在写入前被拦截、无检查点和结果的后继任务，须在原任务核对后单独确认 confirmed_no_write，保留原部署记录。核对结论、审计和事件在同一事务内保存，不发起供应商请求。",
         "operationId": "post_api_v1_jobs_id_resolve",
         "parameters": [
           {
@@ -22338,7 +22356,7 @@
     },
     "/api/v1/record-imports/preview": {
       "post": {
-        "description": "需要目标域名 dns:read 授权及 Bearer dns:read scope；管理员、受限用户与独立域名会话均按当前权限核对。只读：xls/xlsx ≤2MiB、5000行、64列；issues/warnings 包含源行号与线路回退说明。审核后另提交 record-batches。",
+        "description": "需要目标域名 dns:read 授权及 Bearer dns:read scope；管理员、受限用户与独立域名会话均按当前权限核对。只读预览 xls/xlsx，最多 2 MiB、5000 行、64 列。保留 enabled 和 proxied 状态。导出的多值记录须保留整组及 rrset 和 rrset_size。检查 issues 和 warnings 中的源行号、线路回退与平台限制后，另行提交 record-batches。",
         "operationId": "post_api_v1_record_imports_preview",
         "parameters": [
           {

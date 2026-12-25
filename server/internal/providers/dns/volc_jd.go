@@ -3,11 +3,14 @@ package dns
 import (
 	"context"
 	"errors"
+	"math"
 	"strconv"
 	"strings"
 )
 
 type cloudAction struct{ *base }
+
+const jdRecordPageLimit = 99
 
 func (c *cloudAction) call(ctx context.Context, method, action string, p map[string]any) (map[string]any, error) {
 	if c.kind == "huoshan" {
@@ -125,7 +128,7 @@ func (c *cloudAction) list(ctx context.Context, o ListOptions) (RecordPage, erro
 		}
 	} else {
 		action = "/domain/" + pathID(c.zoneID) + "/ResourceRecord"
-		p = map[string]any{"pageNumber": o.Page, "pageSize": min(o.PageSize, 99)}
+		p = map[string]any{"pageNumber": o.Page, "pageSize": min(o.PageSize, jdRecordPageLimit)}
 		if o.Name != "" {
 			p["search"] = o.Name
 		} else if o.Keyword != "" {
@@ -146,7 +149,47 @@ func (c *cloudAction) list(ctx context.Context, o ListOptions) (RecordPage, erro
 	}
 	return RecordPage{Total: total, Rows: rows}, nil
 }
+
+// JD numbers pages relative to pageSize. Translate the caller's absolute
+// offset before applying JD's limit so adjacent pages stay contiguous.
+func (c *cloudAction) jdRecordWindow(ctx context.Context, o ListOptions) (RecordPage, error) {
+	if o.Page-1 > math.MaxInt/o.PageSize {
+		return RecordPage{}, errors.New("JD record offset exceeds limit")
+	}
+	start := (o.Page - 1) * o.PageSize
+	scan := o
+	scan.PageSize = jdRecordPageLimit
+	scan.Page = start/scan.PageSize + 1
+	offset := start % scan.PageSize
+	result := RecordPage{Rows: []Record{}}
+	for {
+		page, err := c.list(ctx, scan)
+		if err != nil {
+			return RecordPage{}, err
+		}
+		if len(result.Rows) > 0 && result.Total != page.Total {
+			return RecordPage{}, errors.New("JD record count changed during pagination")
+		}
+		result.Total = page.Total
+		want := min(o.PageSize, page.Total-start)
+		if want <= 0 {
+			return result, nil
+		}
+		count := min(want-len(result.Rows), scan.PageSize-offset)
+		if len(page.Rows) < offset+count {
+			return RecordPage{}, responseError(c.kind, 200, false, "incomplete JD record page")
+		}
+		result.Rows = append(result.Rows, page.Rows[offset:offset+count]...)
+		if len(result.Rows) == want {
+			return result, nil
+		}
+		scan.Page++
+		offset = 0
+	}
+}
+
 func (c *cloudAction) ListRecords(ctx context.Context, o ListOptions) (RecordPage, error) {
+	o = normalizedOptions(o)
 	// JD search is fuzzy and does not support the normalized type/status filters. Fetch every page before client filtering.
 	if c.kind == "jdcloud" && (o.Name != "" || o.Type != "" || o.Value != "" || o.Line != "" || o.Enabled != nil) || c.kind == "huoshan" && o.Enabled != nil {
 		rows := []Record{}
@@ -163,6 +206,9 @@ func (c *cloudAction) ListRecords(ctx context.Context, o ListOptions) (RecordPag
 			}
 		}
 		return RecordPage{}, errors.New("record pagination limit exceeded")
+	}
+	if c.kind == "jdcloud" && o.PageSize > jdRecordPageLimit {
+		return c.jdRecordWindow(ctx, o)
 	}
 	return c.list(ctx, o)
 }
@@ -182,7 +228,7 @@ func (c *cloudAction) GetRecord(ctx context.Context, id string) (Record, error) 
 	}
 	count := 0
 	for page := 1; page <= 10000; page++ {
-		out, err := c.list(ctx, ListOptions{Page: page, PageSize: 99})
+		out, err := c.list(ctx, ListOptions{Page: page, PageSize: jdRecordPageLimit})
 		if err != nil {
 			return Record{}, err
 		}
@@ -209,7 +255,7 @@ func (c *cloudAction) write(ctx context.Context, id string, r Record) (Record, e
 		if err != nil {
 			return Record{}, err
 		}
-		if old.Version != r.Version {
+		if !matchesRecordVersion(old, r.Version) {
 			return Record{}, ErrConflict
 		}
 	}

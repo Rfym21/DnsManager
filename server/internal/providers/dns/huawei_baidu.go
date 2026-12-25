@@ -87,6 +87,9 @@ func (c *cloudREST) normalize(d map[string]any) Record {
 		value = values[0]
 	}
 	r := Record{ID: str(d, "id"), Name: relative(str(d, "name"), c.zoneName), Type: str(d, "type"), Value: value, Values: values, Line: str(d, "line"), TTL: integer(d, "ttl"), Priority: optionalInt(d, "mx"), Weight: optionalInt(d, "weight"), Enabled: str(d, "status") == "ACTIVE", Remark: str(d, "description"), Version: str(d, "updated_at")}
+	if r.Line == "" {
+		r.Line = "default_view"
+	}
 	if r.Type == "MX" && r.Priority == nil {
 		parsed := []string{}
 		for _, value := range values {
@@ -109,7 +112,9 @@ func (c *cloudREST) normalize(d map[string]any) Record {
 			r.Values = parsed
 			r.Value = parsed[0]
 		}
-		r.Metadata = jsonRaw(d)
+		// Keep all per-value priorities, without the detail-only response fields
+		// that would give the same RRset different list and detail fingerprints.
+		r.Metadata = jsonRaw(map[string]any{"records": values})
 	}
 	if r.Type == "TXT" {
 		for i, v := range r.Values {
@@ -201,7 +206,7 @@ func (c *cloudREST) write(ctx context.Context, id string, r Record) (Record, err
 		if err != nil {
 			return Record{}, err
 		}
-		if r.Version != "" && current.Version != r.Version {
+		if !matchesRecordVersion(current, r.Version) {
 			return Record{}, ErrConflict
 		}
 		if c.kind == "huawei" && current.Type == "MX" {

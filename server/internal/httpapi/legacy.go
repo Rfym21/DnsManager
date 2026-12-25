@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"sort"
@@ -307,6 +308,59 @@ func oldRecord(r dns.Record, lines map[string]string) map[string]any {
 	return row
 }
 
+// legacyRecordPage reads the requested window across page boundaries. Only
+// client-paginated providers return the entire filtered list to the legacy UI.
+func legacyRecordPage(ctx context.Context, p dns.Provider, opts dns.ListOptions, offset int, clientPagination bool) (dns.RecordPage, error) {
+	const maxPageSize = 1000
+	if clientPagination {
+		offset, opts.PageSize = 0, maxPageSize
+	} else if opts.PageSize <= 0 {
+		opts.PageSize = 10
+	}
+	opts.PageSize = min(opts.PageSize, maxPageSize)
+	offset = max(offset, 0)
+	if offset > math.MaxInt-opts.PageSize {
+		return dns.RecordPage{}, errors.New("record offset too large")
+	}
+	opts.Page = offset/opts.PageSize + 1
+	skip := offset % opts.PageSize
+	limit := opts.PageSize
+	var result dns.RecordPage
+	for {
+		if err := ctx.Err(); err != nil {
+			return dns.RecordPage{}, err
+		}
+		page, err := p.ListRecords(ctx, opts)
+		if err != nil {
+			return dns.RecordPage{}, fmt.Errorf("list record page %d: %w", opts.Page, err)
+		}
+		if len(result.Rows) == 0 {
+			result.Total = page.Total
+			if offset >= page.Total {
+				return result, nil
+			}
+			if clientPagination {
+				limit = page.Total
+			} else {
+				limit = min(limit, page.Total-offset)
+			}
+		}
+		if len(page.Rows) <= skip {
+			return dns.RecordPage{}, errors.New("record pagination did not advance")
+		}
+		rows := page.Rows[skip:]
+		result.Rows = append(result.Rows, rows[:min(len(rows), limit-len(result.Rows))]...)
+		if len(result.Rows) == limit {
+			return result, nil
+		}
+		if !clientPagination && len(page.Rows) < opts.PageSize {
+			return dns.RecordPage{}, errors.New("incomplete record page")
+		}
+		opts.Page++
+		skip = 0
+	}
+}
+
 func (a *API) legacyRecords(w http.ResponseWriter, r *http.Request) {
 	op := chi.URLParam(r, "operation")
 	d, p, ok := a.legacyProvider(w, r, op != "data")
@@ -315,21 +369,14 @@ func (a *API) legacyRecords(w http.ResponseWriter, r *http.Request) {
 	}
 	v := r.PostForm
 	if op == "data" {
-		limit, offset := formInt(v, "limit", 10), formInt(v, "offset", 0)
-		page := 1
-		if limit > 0 {
-			page = offset/limit + 1
-		}
-		opts := dns.ListOptions{Page: page, PageSize: limit, Keyword: strings.TrimSpace(v.Get("keyword")), Name: strings.TrimSpace(v.Get("subdomain")), Value: strings.TrimSpace(v.Get("value")), Type: v.Get("type"), Line: v.Get("line"), Sort: v.Get("sortName"), Desc: strings.EqualFold(v.Get("sortOrder"), "desc")}
+		offset := formInt(v, "offset", 0)
+		opts := dns.ListOptions{PageSize: formInt(v, "limit", 10), Keyword: strings.TrimSpace(v.Get("keyword")), Name: strings.TrimSpace(v.Get("subdomain")), Value: strings.TrimSpace(v.Get("value")), Type: v.Get("type"), Line: v.Get("line"), Sort: v.Get("sortName"), Desc: strings.EqualFold(v.Get("sortOrder"), "desc")}
 		clientPagination := p.Descriptor().Capabilities.ClientPagination
-		if clientPagination {
-			opts.Page, opts.PageSize = 1, 1000
-		}
 		if v.Get("status") != "" {
 			b := v.Get("status") == "1"
 			opts.Enabled = &b
 		}
-		data, err := p.ListRecords(r.Context(), opts)
+		data, err := legacyRecordPage(r.Context(), p, opts, offset, clientPagination)
 		if err != nil {
 			send(w, 200, map[string]any{"total": 0, "rows": []any{}})
 			return

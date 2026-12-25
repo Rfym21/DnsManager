@@ -10,6 +10,9 @@ import (
 	"github.com/dns-manager/dnsmgr/server/internal/providers/dns"
 	"github.com/dns-manager/dnsmgr/server/internal/store"
 	"github.com/dns-manager/dnsmgr/server/internal/transport"
+	"maps"
+	"reflect"
+	"slices"
 	"strings"
 	"time"
 )
@@ -56,6 +59,59 @@ func configurationData(kind string, before, incoming json.RawMessage) (json.RawM
 			old[key] = value
 		}
 	}
+	if kind == "deployments" && len(before) > 0 {
+		var previous, current automation.DeploymentData
+		merged, err := json.Marshal(old)
+		if err != nil || json.Unmarshal(before, &previous) != nil || json.Unmarshal(merged, &current) != nil {
+			return nil, errors.New("部署配置格式不正确")
+		}
+		retargeted := previous.AccountID != current.AccountID || !maps.Equal(previous.Target, current.Target)
+		if retargeted || previous.CertificateID != current.CertificateID {
+			if _, pending := previous.Info["_dnsmgr_submit"]; pending {
+				return nil, errors.New("请先核对上次部署结果，再更换部署账户、证书或目标")
+			}
+		}
+		// A certificate-only change can reuse the remote binding (e.g. a
+		// SamWaf certificate ID). The scheduler compares the actual chain.
+		if retargeted {
+			delete(old, "deployed_fingerprint")
+			delete(old, "last_run")
+			delete(old, "info")
+		}
+	}
+	if kind == "deploy_accounts" && len(before) > 0 && len(next["config"]) > 0 {
+		var previous automation.DeployAccountData
+		var current map[string]string
+		if json.Unmarshal(before, &previous) != nil || json.Unmarshal(old["config"], &current) != nil {
+			return nil, errors.New("部署账户配置格式不正确")
+		}
+		if deployprovider.DestinationChanged(previous.Provider, previous.Config, current) {
+			revision, err := store.ID()
+			if err != nil {
+				return nil, err
+			}
+			old["_dnsmgr_destination"], _ = json.Marshal(revision)
+		}
+	}
+	if kind == "monitors" && len(old["state"]) > 0 {
+		merged, err := json.Marshal(old)
+		if err != nil {
+			return nil, err
+		}
+		var previous, current automation.MonitorData
+		if json.Unmarshal(before, &previous) != nil || json.Unmarshal(merged, &current) != nil {
+			return nil, errors.New("监控配置格式不正确")
+		}
+		if !monitorBindingChanged(previous, current) {
+			return merged, nil
+		}
+		// Preserve lifetime statistics. A nil health result tells the next
+		// execution to observe the new binding before deciding on failover.
+		old["state"], err = json.Marshal(automation.MonitorState{RunCount: previous.State.RunCount})
+		if err != nil {
+			return nil, err
+		}
+	}
 	if kind == "certificates" {
 		// Manual PEM is accepted only at creation and parsed on the server.
 		var id string
@@ -67,6 +123,20 @@ func configurationData(kind string, before, incoming json.RawMessage) (json.RawM
 	}
 	return json.Marshal(old)
 }
+
+func monitorBindingChanged(previous, current automation.MonitorData) bool {
+	if previous.RecordID != current.RecordID || previous.Mode != current.Mode {
+		return true
+	}
+	if current.Mode == "conditional" {
+		return previous.ConditionThreshold != current.ConditionThreshold || !slices.Equal(previous.ConditionIDs, current.ConditionIDs)
+	}
+	if current.Mode == "switch" && (previous.MainValue != current.MainValue || previous.BackupValue != current.BackupValue || previous.Proxied != current.Proxied) {
+		return true
+	}
+	return !reflect.DeepEqual(previous.ProbeSpec, current.ProbeSpec)
+}
+
 func (a *API) validateReferences(ctx context.Context, o *store.Object) error {
 	var data map[string]json.RawMessage
 	if json.Unmarshal(o.Data, &data) != nil {
@@ -161,12 +231,11 @@ func (a *API) validateReferences(ctx context.Context, o *store.Object) error {
 }
 
 func (a *API) objectInUse(ctx context.Context, id string) (bool, error) {
-	var count int
-	if err := a.Store.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM jobs WHERE resource_id=? AND state IN ('queued','running','retry','unknown')", id).Scan(&count); err != nil {
+	if err := a.Store.CheckJobSubmission(ctx, id); err != nil {
+		if errors.Is(err, store.ErrResultUnknown) || errors.Is(err, store.ErrResourceBusy) {
+			return true, nil
+		}
 		return false, err
-	}
-	if count > 0 {
-		return true, nil
 	}
 	rows, err := a.Store.DB.QueryContext(ctx, "SELECT id,data_ciphertext FROM objects WHERE id<>?", id)
 	if err != nil {

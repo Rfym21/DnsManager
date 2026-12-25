@@ -34,6 +34,9 @@ func listBounds(r *http.Request, total int) (int, int) {
 	return start, min(start+size, total)
 }
 func domainMatches(d store.Domain, q url.Values) bool {
+	if !q.Has("category") && q.Get("cid") == "0" && d.Category != "" {
+		return false
+	}
 	for key, value := range map[string]string{"account_id": d.AccountID, "category": d.Category, "provider": d.Provider} {
 		if q.Get(key) != "" && q.Get(key) != value {
 			return false
@@ -94,7 +97,8 @@ func filterObjects(objects []store.Object, q url.Values) []store.Object {
 		searchable := o.Name + " " + o.ID + " " + string(redactJSON(o.Data))
 		switch q.Get("search_field") {
 		case "host":
-			searchable = strValue(data["domain_name"]) + " " + strValue(data["name"]) + " " + strings.Join(stringSlice(data["record_names"]), " ")
+			record, _ := data["record"].(map[string]any)
+			searchable = strValue(data["domain_name"]) + " " + strValue(data["name"]) + " " + strValue(record["name"]) + " " + strings.Join(stringSlice(data["record_names"]), " ")
 		case "record_id", "main_value", "backup_value":
 			searchable = strValue(data[q.Get("search_field")])
 		case "record_value":

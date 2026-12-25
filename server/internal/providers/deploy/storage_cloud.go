@@ -180,8 +180,8 @@ func (p *qiniuProvider) Deploy(ctx context.Context, chain, key string, target Ta
 	if e != nil {
 		return info, e
 	}
-	info = renewedInfo(prior, sha256hex(leaf.Raw), "cert_id", "cert_name")
-	name := certName(leaf.Subject.CommonName, leaf.NotBefore.Unix())
+	info = target.chainInfo(prior, chain, "cert_id", "cert_name")
+	name := target.chainName(certName(leaf.Subject.CommonName, leaf.NotBefore.Unix()), chain)
 	id := text(info["cert_id"])
 	if id == "" {
 		marker := ""
@@ -311,12 +311,16 @@ func (p *ucloudDeployProvider) Deploy(ctx context.Context, chain, key string, ta
 	if e != nil {
 		return info, e
 	}
-	info = renewedInfo(prior, sha256hex(leaf.Raw), "cert_id", "cert_name")
+	info = target.chainInfo(prior, chain, "cert_id", "cert_name")
 	resource := target.Config["domain_id"]
 	if resource == "" {
 		return info, errors.New("UCloud resource ID is required")
 	}
 	name := strings.ReplaceAll(strings.ReplaceAll(leaf.Subject.CommonName, "*", ""), ".", "") + "-" + strconv.FormatInt(leaf.NotBefore.Unix(), 10)
+	name = target.chainName(name, chain)
+	if cached := text(info["cert_name"]); cached != "" {
+		name = cached
+	}
 	if _, e = p.call(ctx, "AddCertificate", map[string]any{"CertName": name, "UserCert": chain, "PrivateKey": key}); e != nil && !strings.Contains(e.Error(), "cert already exist") {
 		return info, e
 	}

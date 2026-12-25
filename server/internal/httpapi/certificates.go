@@ -13,6 +13,7 @@ import (
 	"encoding/pem"
 	"github.com/dns-manager/dnsmgr/server/internal/automation"
 	certprovider "github.com/dns-manager/dnsmgr/server/internal/providers/cert"
+	deployprovider "github.com/dns-manager/dnsmgr/server/internal/providers/deploy"
 	"github.com/dns-manager/dnsmgr/server/internal/store"
 	"github.com/go-chi/chi/v5"
 	pkcs12 "software.sslmate.com/src/go-pkcs12"
@@ -119,6 +120,7 @@ func (a *API) certificateImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var existing store.Object
+	var old automation.CertificateData
 	replacing := chi.URLParam(r, "id") != ""
 	if replacing {
 		var err error
@@ -127,7 +129,6 @@ func (a *API) certificateImport(w http.ResponseWriter, r *http.Request) {
 			a.internal(w, r, err)
 			return
 		}
-		var old automation.CertificateData
 		if existing.Kind != "certificates" || json.Unmarshal(existing.Data, &old) != nil || old.AccountID != "" {
 			a.fail(w, r, 400, "invalid_certificate", "只有手动导入的证书可以替换材料")
 			return
@@ -180,6 +181,13 @@ func (a *API) certificateImport(w http.ResponseWriter, r *http.Request) {
 		json.Unmarshal(raw, &next)
 		for key, value := range next {
 			fields[key] = value
+		}
+		// Legacy deployment receipts only identify the leaf. Preserve the
+		// original chain for them until a newly signed leaf supersedes it.
+		if old.Fingerprint != data.Fingerprint {
+			delete(fields, "_dnsmgr_legacy_chain")
+		} else if len(fields["_dnsmgr_legacy_chain"]) == 0 && old.Fullchain != data.Fullchain {
+			fields["_dnsmgr_legacy_chain"], _ = json.Marshal(deployprovider.ChainDigest(old.Fullchain))
 		}
 		delete(fields, "last_error")
 		object = existing

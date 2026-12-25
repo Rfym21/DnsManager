@@ -9,6 +9,24 @@ import (
 	"testing"
 )
 
+func TestCustomOptimizationLine(t *testing.T) {
+	for _, tc := range []struct{ provider, configured, want string }{
+		{"cloudflare", "", "0"},
+		{"cloudflare", "default", "0"},
+		{"cloudflare", "1", "1"},
+		{"dnspod", "default", "0"},
+		{"dnspod", "10=1", "10=1"},
+		{"huawei", "default", "default_view"},
+		{"west", "default", ""},
+		{"tencenteo", "", "Default"},
+		{"dynadot", "", "default"},
+	} {
+		if got := customOptimizationLine(tc.provider, tc.configured); got != tc.want {
+			t.Errorf("%s line %q: got %q, want %q", tc.provider, tc.configured, got, tc.want)
+		}
+	}
+}
+
 func TestOptimizationSourceProtocolFamiliesAndLines(t *testing.T) {
 	for _, kind := range []string{"wetest", "hostmonit", "xingpingcn"} {
 		t.Run(kind, func(t *testing.T) {

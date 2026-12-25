@@ -1517,7 +1517,7 @@ export type Operations = {
     method: "GET";
     path: "/api/v1/jobs";
     pathParams: Record<string, never>;
-    queryParams: { "account_id"?: string; "action"?: string; "active"?: string; "actor_id"?: string; "category"?: string; "domain_id"?: string; "expiry_status"?: string; "from"?: string; "order"?: "asc" | "desc"; "outcome"?: string; "page"?: number; "page_size"?: number; "provider"?: string; "resource_id"?: string; "search"?: string; "sort"?: string; "status"?: string; "to"?: string };
+    queryParams: { "account_id"?: string; "action"?: string; "active"?: string; "actor_id"?: string; "category"?: string; "domain_id"?: string; "expiry_status"?: string; "from"?: string; "kind"?: string; "order"?: "asc" | "desc"; "outcome"?: string; "page"?: number; "page_size"?: number; "provider"?: string; "resource_id"?: string; "search"?: string; "sort"?: string; "state"?: string; "status"?: string; "to"?: string };
     headerParams: Record<string, never>;
     body: never;
     responses: {

@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/dns-manager/dnsmgr/server/internal/notifications"
 	"time"
+
+	"github.com/dns-manager/dnsmgr/server/internal/database"
+	"github.com/dns-manager/dnsmgr/server/internal/notifications"
 )
 
 var ErrLeaseLost = errors.New("job lease lost")
@@ -144,6 +146,25 @@ func (s *Store) Jobs(ctx context.Context, p Principal, limit int) ([]Job, error)
 	}
 	return jobs, nil
 }
+
+// CheckJobSubmission blocks new writers until a prior remote write is resolved.
+// A partial deployment retains its submission marker and successful target receipts.
+func (s *Store) CheckJobSubmission(ctx context.Context, resourceID string) error {
+	var unresolved, active int
+	err := s.DB.QueryRowContext(ctx, `SELECT COUNT(CASE WHEN state='unknown' OR (kind='deployments' AND state='partial') THEN 1 END),
+		COUNT(CASE WHEN state IN ('queued','running','retry') THEN 1 END) FROM jobs WHERE resource_id=?`, resourceID).Scan(&unresolved, &active)
+	if err != nil {
+		return err
+	}
+	if unresolved > 0 {
+		return ErrResultUnknown
+	}
+	if active > 0 {
+		return ErrResourceBusy
+	}
+	return nil
+}
+
 func (s *Store) CreateJob(ctx context.Context, j Job) (Job, error) {
 	if !json.Valid(j.Payload) {
 		return j, errors.New("job payload must be valid JSON")
@@ -173,15 +194,8 @@ func (s *Store) CreateJob(ctx context.Context, j Job) (Job, error) {
 		// Cancellation, revocation and read-only tests remain available while a
 		// resource needs review. Starting another writer cannot bypass recovery.
 		if action.Action != "test" && action.Action != "quota" && action.Action != "cancel" && action.Action != "revoke" {
-			var unknown, active int
-			if e = s.DB.QueryRowContext(ctx, "SELECT COALESCE(SUM(state='unknown'),0),COALESCE(SUM(state IN ('queued','running','retry')),0) FROM jobs WHERE resource_id=?", j.ResourceID).Scan(&unknown, &active); e != nil {
+			if e = s.CheckJobSubmission(ctx, j.ResourceID); e != nil {
 				return j, e
-			}
-			if unknown > 0 {
-				return j, ErrResultUnknown
-			}
-			if active > 0 {
-				return j, ErrResourceBusy
 			}
 		}
 	}
@@ -226,17 +240,36 @@ func (s *Store) CreateJob(ctx context.Context, j Job) (Job, error) {
 	}
 	return s.Job(ctx, j.ID)
 }
+
+// ClaimJob settles abandoned cancellations before returning work to execute.
 func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration) (Job, error) {
+	for {
+		j, err := s.claimNext(ctx, worker, lease)
+		if err != nil || j.ID != "" {
+			return j, err
+		}
+	}
+}
+
+func (s *Store) claimNext(ctx context.Context, worker string, lease time.Duration) (Job, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return Job{}, err
 	}
 	defer tx.Rollback()
-	var id, state string
-	// An abandoned running job is reconciled by its handler using the saved checkpoint.
-	err = tx.QueryRowContext(ctx, "SELECT id,state FROM jobs WHERE ((state IN ('queued','retry') AND next_run_at<=UTC_TIMESTAMP(6)) OR (state='running' AND lease_until<UTC_TIMESTAMP(6))) AND cancel_requested=FALSE ORDER BY next_run_at,id LIMIT 1 FOR UPDATE SKIP LOCKED").Scan(&id, &state)
+	var id string
+	var cancelled bool
+	err = tx.QueryRowContext(ctx, "SELECT id,cancel_requested FROM jobs WHERE (state IN ('queued','retry') AND (next_run_at<=UTC_TIMESTAMP(6) OR cancel_requested=TRUE)) OR (state='running' AND lease_until<=UTC_TIMESTAMP(6)) ORDER BY next_run_at,id LIMIT 1 FOR UPDATE SKIP LOCKED").Scan(&id, &cancelled)
 	if err != nil {
 		return Job{}, err
+	}
+	if cancelled {
+		// Never hand a cancelled job to an executor. Commit each cancellation
+		// separately so a large backlog cannot hold all the queue locks.
+		if err = s.settleAbandonedCancellation(ctx, tx, id); err != nil {
+			return Job{}, err
+		}
+		return Job{}, tx.Commit()
 	}
 	_, err = tx.ExecContext(ctx, "UPDATE jobs SET state='running',lease_owner=?,lease_until=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL ? SECOND),fencing_token=fencing_token+1,attempt=attempt+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?", worker, int(lease.Seconds()), id)
 	if err != nil {
@@ -300,6 +333,23 @@ func (s *Store) CompleteJob(ctx context.Context, j Job, state string, result any
 		return err
 	}
 	defer tx.Rollback()
+	if state == "retry" || state == "cancelled" {
+		// Serialize with CancelJob. Otherwise a cancellation between the worker's
+		// last check and this write can leave a retry waiting on a closed window.
+		current, e := s.scanJob(tx.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE id=? AND state='running' AND lease_owner=? AND fencing_token=? AND lease_until>UTC_TIMESTAMP(6) FOR UPDATE", j.ID, j.LeaseOwner, j.FencingToken))
+		if errors.Is(e, sql.ErrNoRows) {
+			return ErrLeaseLost
+		}
+		if e != nil {
+			return e
+		}
+		if current.CancelRequested || state == "cancelled" {
+			state, code, message, err = cancellationOutcome(ctx, tx, current)
+			if err != nil {
+				return err
+			}
+		}
+	}
 	res, err := tx.ExecContext(ctx, "UPDATE jobs SET state=?,result_ciphertext=?,error_code=?,error_message=?,next_run_at=?,lease_owner=NULL,lease_until=NULL,updated_at=UTC_TIMESTAMP(6) WHERE id=? AND state='running' AND lease_owner=? AND fencing_token=? AND lease_until>UTC_TIMESTAMP(6)", state, enc, code, truncate(message, 1024), next, j.ID, j.LeaseOwner, j.FencingToken)
 	if err = leaseResult(res, err); err != nil {
 		return err
@@ -311,6 +361,13 @@ func (s *Store) CompleteJob(ctx context.Context, j Job, state string, result any
 			return err
 		}
 	}
+	if err = s.jobCompletionEvent(ctx, tx, j, state); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) jobCompletionEvent(ctx context.Context, tx *database.Tx, j Job, state string) error {
 	// Probe completion is routine; monitor transition events are emitted with
 	// the state change. Notification tests cannot recursively notify themselves.
 	if state != "retry" && state != "cancelled" && j.Kind != "notification_channels" && !(j.Kind == "monitors" && state == "succeeded") {
@@ -333,15 +390,11 @@ func (s *Store) CompleteJob(ctx context.Context, j Job, state string, result any
 			}
 		}
 		event := notifications.Message{Title: fmt.Sprintf("%s任务%s", j.Kind, state), Body: "请在任务中心查看执行详情。", Event: eventName, ResourceID: j.ResourceID, Data: map[string]any{"job_id": j.ID}}
-		if err = s.insertBusinessEvent(ctx, tx, "job:"+j.ID, event); err != nil {
-			return err
-		}
+		// A manual retry preserves the job ID and resets attempt. Its new lease
+		// has a unique fence, so a prior failure cannot suppress later success.
+		return s.insertBusinessEvent(ctx, tx, fmt.Sprintf("job:%s:%d", j.ID, j.FencingToken), event)
 	}
-	return tx.Commit()
-}
-func (s *Store) CancelJob(ctx context.Context, id string) error {
-	_, err := s.DB.ExecContext(ctx, "UPDATE jobs SET cancel_requested=TRUE,state=IF(state IN ('queued','retry'),'cancelled',state),updated_at=UTC_TIMESTAMP(6) WHERE id=? AND state IN ('queued','retry','running')", id)
-	return err
+	return nil
 }
 func (s *Store) AddJobEvent(ctx context.Context, j Job, level, message string, data any) error {
 	// Validate the lease before recording events from an executor; empty lease is a submitter event.

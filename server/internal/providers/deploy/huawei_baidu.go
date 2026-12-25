@@ -122,8 +122,8 @@ func (p *regionalCloudProvider) Deploy(ctx context.Context, chain, key string, t
 	if e != nil {
 		return info, e
 	}
-	info = renewedInfo(prior, sha256hex(leaf.Raw), "cert_id")
-	name := certName(leaf.Subject.CommonName, leaf.NotBefore.Unix())
+	info = target.chainInfo(prior, chain, "cert_id")
+	name := target.chainName(certName(leaf.Subject.CommonName, leaf.NotBefore.Unix()), chain)
 	product := target.Config["product"]
 	if p.kind == "huawei" {
 		switch product {

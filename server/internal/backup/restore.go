@@ -67,6 +67,20 @@ func Restore(ctx context.Context, s *store.Store, snapshot Snapshot, frozen, dry
 		if definition.Name == "goose_db_version" {
 			continue
 		}
+		// A service may have started before any application data was created.
+		// Its binding is metadata. Replace it with the archived settings in the
+		// same transaction, including rollback on dry runs and failed restores.
+		if definition.Name == "settings" {
+			bound, err := s.CheckMasterKeyBinding(ctx, tx)
+			if err != nil {
+				return report, err
+			}
+			if bound {
+				if _, err = tx.ExecContext(ctx, "DELETE FROM settings WHERE name=?", store.MasterKeySetting); err != nil {
+					return report, fmt.Errorf("prepare master key binding for restore: %w", err)
+				}
+			}
+		}
 		var count int
 		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+quote(s.Dialect(), definition.Name)).Scan(&count); err != nil {
 			return report, err
@@ -109,6 +123,9 @@ func Restore(ctx context.Context, s *store.Store, snapshot Snapshot, frozen, dry
 		}
 	}
 	if dry {
+		if err = tx.Rollback(); err != nil {
+			return report, fmt.Errorf("roll back restore preview: %w", err)
+		}
 		return report, nil
 	}
 	if s.Dialect() == database.PostgreSQL {
@@ -168,44 +185,8 @@ func validateCiphertexts(box *cryptobox.Box, data TableData) error {
 			}
 			return cellText(row[index])
 		}
-		checks := map[string]string{}
-		switch data.Definition.Name {
-		case "users":
-			checks["totp_secret"] = "totp:" + value("id")
-		case "provider_accounts":
-			checks["config_ciphertext"] = "account:" + value("id")
-		case "objects":
-			checks["data_ciphertext"] = "object:" + value("id")
-		case "settings":
-			checks["ciphertext"] = "setting:" + value("name")
-		case "jobs":
-			for field, scope := range map[string]string{"payload_ciphertext": "job-payload:", "checkpoint_ciphertext": "job-checkpoint:", "result_ciphertext": "job-result:", "context_ciphertext": "job-context:"} {
-				checks[field] = scope + value("id")
-			}
-		case "job_items":
-			checks["detail_ciphertext"] = "job-item:" + value("job_id") + ":" + value("item_index")
-		case "notification_outbox":
-			checks["payload_ciphertext"] = "notification:" + value("id")
-		case "business_events":
-			checks["payload_ciphertext"] = "business-event:" + value("id")
-		case "legacy_identities", "legacy_api_credentials":
-			checks["api_key_ciphertext"] = "legacy-api:" + value("user_id")
-			checks["key_ciphertext"] = "legacy-api:" + value("user_id")
-		case "migration_manifests":
-			checks["archive_ciphertext"] = "migration-manifest:" + value("id")
-		case "migration_archives":
-			checks["data_ciphertext"] = "migration-archive:" + value("manifest_id") + ":" + value("source_table") + ":" + value("source_id")
-		case "dns_challenge_intents":
-			checks["intent_ciphertext"] = "dns-intent:" + value("job_id") + ":" + value("challenge_key")
-		}
-		for field, scope := range checks {
-			ciphertext := value(field)
-			if ciphertext == "" {
-				continue
-			}
-			if _, err := box.Open(scope, ciphertext); err != nil {
-				return errors.New("database encrypted fields do not match the supplied master key or are damaged")
-			}
+		if err := store.VerifyEncryptedRow(box, data.Definition.Name, value); err != nil {
+			return err
 		}
 	}
 	return nil

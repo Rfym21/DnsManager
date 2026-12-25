@@ -6,8 +6,33 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dns-manager/dnsmgr/server/internal/providers/dns"
 	"github.com/dns-manager/dnsmgr/server/internal/store"
 )
+
+func TestSyncProxyLine(t *testing.T) {
+	for _, tc := range []struct {
+		provider, line, want string
+		proxied              bool
+	}{
+		{"cloudflare", "1", "0", false},
+		{"aliyunesa", "0", "1", true},
+		{"jdcloud", "1", "1", false},
+		{"aliyun", "telecom", "telecom", true},
+	} {
+		record := dns.Record{Line: tc.line, Proxied: tc.proxied}
+		syncProxyLine(tc.provider, &record)
+		if record.Line != tc.want || record.Proxied != tc.proxied {
+			t.Errorf("unexpected %s line %q for proxy=%v", tc.provider, record.Line, tc.proxied)
+		}
+	}
+}
+
+func TestSameMonitorValue(t *testing.T) {
+	if !sameMonitorValue("2001:db8::1", "2001:db8:0:0::1") || !sameMonitorValue("WWW.site.invalid.", "www.site.invalid") || sameMonitorValue("192.0.2.2", "192.0.2.1") {
+		t.Error("incorrect comparison of observed and configured monitor targets")
+	}
+}
 
 func TestConditionalMonitorTestEvaluatesDependenciesWithoutNetworkProbe(t *testing.T) {
 	s := workerStore(t)

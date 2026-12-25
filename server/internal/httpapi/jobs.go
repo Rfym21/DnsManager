@@ -224,11 +224,13 @@ func (a *API) jobEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.User = user
-		if !a.canJob(r.Context(), p, j) {
+		// Read state before events so a concurrent completion cannot hide the last logs.
+		current, err := a.Store.Job(r.Context(), j.ID)
+		if err != nil || !a.canJob(r.Context(), p, current) {
 			return
 		}
-		if j.DomainID != "" {
-			allowed, err := a.Store.CanDomain(r.Context(), p, j.DomainID, "dns:read")
+		if current.DomainID != "" {
+			allowed, err := a.Store.CanDomain(r.Context(), p, current.DomainID, "dns:read")
 			if err != nil || !allowed {
 				return
 			}
@@ -245,9 +247,11 @@ func (a *API) jobEvents(w http.ResponseWriter, r *http.Request) {
 			}
 			after, _ = strconv.ParseInt(event.ID, 10, 64)
 		}
-		current, err := a.Store.Job(r.Context(), j.ID)
-		if err != nil {
-			return
+		terminal := current.State != "queued" && current.State != "running" && current.State != "retry"
+		if terminal && len(events) > 0 {
+			// Drain every page through the same authorization checks before closing.
+			flusher.Flush()
+			continue
 		}
 		current.Result = redactJSON(current.Result)
 		b, _ := json.Marshal(current)
@@ -255,7 +259,7 @@ func (a *API) jobEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		flusher.Flush()
-		if current.State != "queued" && current.State != "running" && current.State != "retry" {
+		if terminal {
 			return
 		}
 		select {
@@ -484,13 +488,20 @@ func (a *API) resetOrder(w http.ResponseWriter, r *http.Request, o store.Object)
 			return
 		}
 		switch cert.Checkpoint.Stage {
-		case "", "issued", "cancelled", "revoked":
+		case "", "cancelled", "revoked":
+		case "complete":
+			if cert.Status != "issued" && cert.Status != "revoked" {
+				a.fail(w, r, 409, "resource_busy", "请先恢复签发任务并保存证书材料")
+				return
+			}
 		default:
 			a.fail(w, r, 409, "resource_busy", "请先取消进行中的签发订单")
 			return
 		}
 		delete(data, "checkpoint")
-		delete(data, "status")
+		if cert.Status != "issued" {
+			delete(data, "status")
+		}
 	} else {
 		var deployment automation.DeploymentData
 		if json.Unmarshal(o.Data, &deployment) != nil {

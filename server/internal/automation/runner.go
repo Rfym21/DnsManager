@@ -275,6 +275,17 @@ type ScheduleData struct {
 	ProxyMode string     `json:"proxy_mode,omitempty"`
 }
 
+// Cloudflare and ESA also encode the proxy flag as a line ID. Keep both
+// fields consistent before checkpointing the intended DNS write.
+func syncProxyLine(provider string, record *dns.Record) {
+	if provider == "cloudflare" || provider == "aliyunesa" {
+		record.Line = "0"
+		if record.Proxied {
+			record.Line = "1"
+		}
+	}
+}
+
 func (r *Runner) schedule(ctx context.Context, j store.Job) (any, error) {
 	o, err := r.Store.Object(ctx, j.ResourceID)
 	if err != nil {
@@ -341,6 +352,7 @@ func (r *Runner) schedule(ctx context.Context, j store.Job) (any, error) {
 		default:
 			return nil, errors.New("invalid proxy mode")
 		}
+		syncProxyLine(provider.Descriptor().ID, &record)
 		if len(d.Record.Values) > 0 {
 			record.Values = d.Record.Values
 			record.Value = d.Record.Values[0]
@@ -445,6 +457,47 @@ func (r *Runner) monitor(ctx context.Context, j store.Job) (any, error) {
 	if d.Recoveries < 1 {
 		d.Recoveries = 3
 	}
+	var provider dns.Provider
+	var record dns.Record
+	loadRecord := func() error {
+		if provider != nil {
+			return nil
+		}
+		p, e := r.principal(ctx, j)
+		if e != nil {
+			return e
+		}
+		_, provider, e = r.provider(ctx, p, o.DomainID, "dns:write")
+		if e != nil {
+			return e
+		}
+		if e = r.check(ctx, j); e != nil {
+			return e
+		}
+		record, e = r.recordForMutation(ctx, j, provider, d.RecordID)
+		return e
+	}
+	// A configuration change invalidates the observation but retains the
+	// lifetime run count. Re-establish the binding once, before counting the
+	// first probe. A reclaimed transition must instead use its saved state.
+	if d.Mode != "notify" && d.State.RunCount > 0 && d.State.Healthy == nil && len(j.Checkpoint) == 0 {
+		if err = loadRecord(); err != nil {
+			return nil, err
+		}
+		switch d.Mode {
+		case "disable":
+			d.State.Switched = !record.Enabled
+		case "conditional":
+			d.State.Switched = record.Enabled
+		case "switch":
+			d.State.Switched = sameMonitorValue(record.Value, d.BackupValue)
+		}
+		if d.State.Switched {
+			d.State.Observed = "backup"
+		} else if d.Mode != "switch" || sameMonitorValue(record.Value, d.MainValue) {
+			d.State.Observed = "main"
+		}
+	}
 	d.State.LastProbe = result
 	d.State.RunCount++
 	shouldSwitch := d.State.Switched
@@ -486,20 +539,8 @@ func (r *Runner) monitor(ctx context.Context, j store.Job) (any, error) {
 			}
 		}
 		if d.Mode != "notify" {
-			p, e := r.principal(ctx, j)
-			if e != nil {
-				return nil, e
-			}
-			_, provider, e := r.provider(ctx, p, o.DomainID, "dns:write")
-			if e != nil {
-				return nil, e
-			}
-			if e = r.check(ctx, j); e != nil {
-				return nil, e
-			}
-			record, e := r.recordForMutation(ctx, j, provider, d.RecordID)
-			if e != nil {
-				return nil, e
+			if err = loadRecord(); err != nil {
+				return nil, err
 			}
 			if d.Mode == "disable" || d.Mode == "conditional" {
 				enabled := !shouldSwitch
@@ -510,7 +551,7 @@ func (r *Runner) monitor(ctx context.Context, j store.Job) (any, error) {
 				if enabled {
 					operation = "enable"
 				}
-				record, e = r.mutateDNS(ctx, j, provider, 0, operation, record)
+				record, err = r.mutateDNS(ctx, j, provider, 0, operation, record)
 			} else {
 				record.Value = d.MainValue
 				if shouldSwitch {
@@ -519,11 +560,12 @@ func (r *Runner) monitor(ctx context.Context, j store.Job) (any, error) {
 				record.Type = valueType(record.Value)
 				record.Values = nil
 				record.Proxied = d.Proxied
-				record, e = r.mutateDNS(ctx, j, provider, 0, "update", record)
+				syncProxyLine(provider.Descriptor().ID, &record)
+				record, err = r.mutateDNS(ctx, j, provider, 0, "update", record)
 			}
-			if e != nil {
+			if err != nil {
 				r.Store.SaveObjectRuntime(ctx, o, j, map[string]any{"state": d.State}, "", nil)
-				return nil, e
+				return nil, err
 			}
 			if record.ID != "" {
 				d.RecordID = record.ID
@@ -541,6 +583,14 @@ func (r *Runner) monitor(ctx context.Context, j store.Job) (any, error) {
 	}
 	return d.State, nil
 }
+
+func sameMonitorValue(observed, configured string) bool {
+	if ip := net.ParseIP(configured); ip != nil {
+		return ip.Equal(net.ParseIP(observed))
+	}
+	return strings.EqualFold(strings.TrimSuffix(observed, "."), strings.TrimSuffix(configured, "."))
+}
+
 func valueType(value string) string {
 	ip := net.ParseIP(value)
 	if ip == nil {
@@ -620,18 +670,7 @@ func (r *Runner) Tick(ctx context.Context) error {
 				}
 				mode.IntervalSeconds = 3600
 			case "deployments":
-				auto, _ := data["auto_deploy"].(bool)
-				if !auto {
-					continue
-				}
-				certID, _ := data["certificate_id"].(string)
-				certificate, e := r.Store.Object(ctx, certID)
-				if e != nil {
-					continue
-				}
-				var c map[string]any
-				json.Unmarshal(certificate.Data, &c)
-				if c["fingerprint"] == nil || c["fingerprint"] == data["deployed_fingerprint"] {
+				if !r.deploymentDue(ctx, o) {
 					continue
 				}
 				mode.IntervalSeconds = 300
@@ -699,12 +738,11 @@ func (r *Runner) enqueueDue(ctx context.Context, o store.Object, s Schedule) err
 		_, e = r.Store.DB.ExecContext(ctx, "UPDATE object_schedule_state SET next_run_at=? WHERE object_id=? AND revision=?", nullableTime(future), o.ID, o.ConfigVersion)
 		return e
 	}
-	var running int
-	if err = r.Store.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM jobs WHERE resource_id=? AND state IN ('queued','running','retry','unknown')", o.ID).Scan(&running); err != nil {
+	if err = r.Store.CheckJobSubmission(ctx, o.ID); err != nil {
+		if errors.Is(err, store.ErrResultUnknown) || errors.Is(err, store.ErrResourceBusy) {
+			return nil
+		}
 		return err
-	}
-	if running > 0 {
-		return nil
 	}
 	action := "execute"
 	if o.Kind == "certificates" {

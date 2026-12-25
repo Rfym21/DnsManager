@@ -322,7 +322,7 @@ func (p *proxmoxProvider) Deploy(ctx context.Context, chain, key string, target 
 	}
 	fingerprint := sha256hex(leaf.Raw)
 	for _, v := range anyList(value) {
-		if strings.ToLower(strings.ReplaceAll(text(obj(v)["fingerprint"]), ":", "")) == fingerprint {
+		if !target.ChainChanged && strings.ToLower(strings.ReplaceAll(text(obj(v)["fingerprint"]), ":", "")) == fingerprint {
 			info["fingerprint"] = fingerprint
 			return info, nil
 		}

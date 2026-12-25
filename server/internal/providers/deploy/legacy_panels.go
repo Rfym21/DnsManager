@@ -263,6 +263,7 @@ func (p *legacyPanelProvider) Deploy(ctx context.Context, chain, key string, tar
 			return err
 		})
 	case "upyun":
+		info = target.chainInfo(prior, chain, "certificate_id")
 		if ec, ok := private.(*ecdsa.PrivateKey); ok {
 			der, e := x509.MarshalECPrivateKey(ec)
 			if e != nil {

@@ -171,7 +171,7 @@ func (e *edgeDNS) write(ctx context.Context, id string, r Record) (Record, error
 		if err != nil {
 			return Record{}, err
 		}
-		if old.Version != r.Version {
+		if !matchesRecordVersion(old, r.Version) {
 			return Record{}, ErrConflict
 		}
 	}

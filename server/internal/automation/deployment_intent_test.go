@@ -41,6 +41,31 @@ func TestDeploymentSubmitMarkerSurvivesProviderCheckpoint(t *testing.T) {
 	}
 }
 
+func TestDeploymentRetentionPreservesUnresolvedPartial(t *testing.T) {
+	t.Setenv("TEST_DATABASE_DSN", "")
+	t.Setenv("TEST_DATABASE_DSN_FILE", "")
+	s := workerStore(t)
+	user := workerUser(t, s)
+	ctx := context.Background()
+	for _, kind := range []string{"deployments", "record_batch"} {
+		job, err := s.CreateJob(ctx, store.Job{Kind: kind, OwnerID: user.ID, Payload: []byte("{}")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = s.DB.Exec("UPDATE jobs SET state='partial',updated_at=? WHERE id=?", time.Now().UTC().AddDate(-1, 0, 0), job.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := (&Runner{Store: s}).cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var remaining int
+	var kind string
+	if err := s.DB.QueryRow("SELECT COUNT(*),COALESCE(MIN(kind),'') FROM jobs WHERE owner_id=?", user.ID).Scan(&remaining, &kind); err != nil || remaining != 1 || kind != "deployments" {
+		t.Fatal("retention must keep only the unresolved deployment", remaining, kind, err)
+	}
+}
+
 func TestDeploymentCrashSubmissionPreventsRemoteReplay(t *testing.T) {
 	s := workerStore(t)
 	user := workerUser(t, s)

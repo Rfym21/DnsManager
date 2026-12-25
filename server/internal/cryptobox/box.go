@@ -31,26 +31,35 @@ func New(key []byte) (*Box, error) {
 	return &Box{aead: aead}, err
 }
 
-// LoadOrCreate never replaces an existing key; the file must be included in backups.
-func LoadOrCreate(filename string) (*Box, error) {
+// Load reads an existing private key file without creating or modifying it.
+func Load(filename string) (*Box, error) {
 	f, err := os.Open(filename)
-	if err == nil {
-		defer f.Close()
-		if e := privatefile.Validate(f); e != nil {
-			return nil, fmt.Errorf("master key file must be private: %w", e)
-		}
-		b, e := io.ReadAll(f)
-		if e != nil {
-			return nil, errors.New("cannot read master key file")
-		}
-		key, e := base64.RawStdEncoding.DecodeString(strings.TrimSpace(string(b)))
-		if e != nil {
-			return nil, errors.New("invalid master key encoding")
-		}
-		return New(key)
+	if os.IsNotExist(err) {
+		return nil, fmt.Errorf("master key file is missing: %w", os.ErrNotExist)
 	}
-	if !os.IsNotExist(err) {
+	if err != nil {
 		return nil, errors.New("cannot read master key file")
+	}
+	defer f.Close()
+	if err = privatefile.Validate(f); err != nil {
+		return nil, fmt.Errorf("master key file must be private: %w", err)
+	}
+	b, err := io.ReadAll(f)
+	if err != nil {
+		return nil, errors.New("cannot read master key file")
+	}
+	key, err := base64.RawStdEncoding.DecodeString(strings.TrimSpace(string(b)))
+	if err != nil {
+		return nil, errors.New("invalid master key encoding")
+	}
+	return New(key)
+}
+
+// LoadOrCreate initializes a missing key only for a new installation.
+func LoadOrCreate(filename string) (*Box, error) {
+	box, err := Load(filename)
+	if !errors.Is(err, os.ErrNotExist) {
+		return box, err
 	}
 	if err = os.MkdirAll(filepath.Dir(filename), 0700); err != nil {
 		return nil, err
@@ -59,9 +68,9 @@ func LoadOrCreate(filename string) (*Box, error) {
 	if _, err = io.ReadFull(rand.Reader, key); err != nil {
 		return nil, err
 	}
-	f, err = os.OpenFile(filename, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	f, err := os.OpenFile(filename, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if os.IsExist(err) {
-		return LoadOrCreate(filename)
+		return Load(filename)
 	}
 	if err != nil {
 		return nil, err

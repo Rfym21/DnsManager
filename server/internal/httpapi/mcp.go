@@ -197,6 +197,9 @@ func (a *API) callTool(r *http.Request, tool mcpTool, args map[string]any) (any,
 		}
 	}
 	if tool.name == "domain_manage" || tool.name == "domain_query" {
+		if _, nested := args["query"].(map[string]any); nested && tool.name == "domain_query" && action == "list" {
+			args = mcpQueryArgs(args)
+		}
 		renameParameter(args, "id", "domain_id")
 		renameParameter(args, "aid", "account_id")
 		renameParameter(args, "thirdid", "provider_domain_id")
@@ -204,7 +207,9 @@ func (a *API) callTool(r *http.Request, tool mcpTool, args map[string]any) (any,
 		renameParameter(args, "is_hide", "hidden")
 		renameParameter(args, "is_sso", "quicklogin_enabled")
 		renameParameter(args, "is_notice", "expiry_notice_enabled")
-		renameParameter(args, "cid", "category")
+		if err := a.mcpDomainCategory(r, args, action == "list"); err != nil {
+			return nil, err
+		}
 		if expire, ok := args["expiretime"]; ok {
 			if expire == "" {
 				args["expires_at"] = nil

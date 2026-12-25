@@ -246,6 +246,7 @@ func specification(route Route, r *registry) (operationSpec, error) {
 	case "recordExport":
 		s.Authority = "dns-read"
 		s.Summary = "导出筛选后的全部记录为 XLSX"
+		s.Description = "total 为平台记录数。多值记录按值分行，rrset 和 rrset_size 分别标识组号和组内记录值数量。展开后最多 10 万行。"
 		s.Response = object(map[string]Schema{"content": str, "filename": str, "content_type": str, "base64": boolean, "total": integer}, "content", "filename", "content_type", "base64", "total")
 	case "checkUpdate", "installUpdate":
 		s.Summary = "检查可用版本"
@@ -465,7 +466,7 @@ func specification(route Route, r *registry) (operationSpec, error) {
 		s.BodyType = "multipart/form-data"
 		s.Request = object(map[string]Schema{"domain_id": str, "file": Schema{"type": "string", "format": "binary"}}, "domain_id", "file")
 		s.Response = ref("ImportPreview")
-		s.Description = "只读：xls/xlsx ≤2MiB、5000行、64列；issues/warnings 包含源行号与线路回退说明。审核后另提交 record-batches。"
+		s.Description = "只读预览 xls/xlsx，最多 2 MiB、5000 行、64 列。保留 enabled 和 proxied 状态。导出的多值记录须保留整组及 rrset 和 rrset_size。检查 issues 和 warnings 中的源行号、线路回退与平台限制后，另行提交 record-batches。"
 	case "jobs":
 		s.Authority = "jobs-read"
 		s.Summary = "分页筛选可见任务"
@@ -482,17 +483,18 @@ func specification(route Route, r *registry) (operationSpec, error) {
 	case "jobLogs":
 		s.Authority = "jobs-read"
 		s.Summary = "读取增量任务日志"
+		s.Description = "按日志 ID 升序返回最多 200 条。以末条日志的字符串 ID 作为下一次请求的 after 参数，直到读完。"
 		s.Response = list(ref("JobEvent"))
 	case "jobEvents":
 		s.Authority = "jobs-read"
 		s.Summary = "订阅任务 SSE 事件流"
 		s.ResponseType = "text/event-stream"
 		s.Response = described(str, "SSE: event=log 的 data 为 JobEvent；event=progress 的 data 为 Job；id 对应日志 ID；15秒注释心跳，Last-Event-ID 或 after 可恢复。")
-		s.Description = "每秒复核当前身份、会话/Token及域名授权；撤权或任务终态关闭。反向代理需关闭缓冲。"
+		s.Description = "每批日志复核当前身份、会话或 Token 及域名授权。撤权后关闭连接。任务结束后发完剩余日志，再发送终态并关闭连接。反向代理需关闭缓冲。"
 	case "cancelJob":
 		s.Authority = "jobs-write"
 		s.Summary = "请求取消任务"
-		s.Description = "取消在安全边界生效；已完成的平台副作用不会回滚。"
+		s.Description = "取消在安全边界生效，已完成的平台写入不会回滚。执行器退出后，其他 Worker 可在租约到期后处理取消请求。存在未核对的外部操作时可能转为 unknown。"
 	case "retryJob":
 		s.Authority = "jobs-write"
 		s.Summary = "恢复失败任务"
@@ -503,7 +505,7 @@ func specification(route Route, r *registry) (operationSpec, error) {
 		s.Authority = "admin"
 		s.Summary = "记录部署任务的外部人工核对结论"
 		s.Response = ref("QueuedJob")
-		s.Description = "仅 deployments 的 unknown/partial；reason 必填1–1000字，不得含PEM，实际凭据与证书材料存储前脱敏。核对结论只适用于原job提交marker和当前证书fingerprint；confirmed_success 标记succeeded，confirmed_no_write 标记failed后可retry；已有目标确认成功时拒绝无写入结论（409 partial_write_confirmed）。事务保存对象、任务、审计与事件，不发起供应商请求。"
+		s.Description = "仅处理 deployments 的 unknown/partial 任务。reason 必填 1–1000 字，不得含 PEM，存储前脱敏凭据和证书材料。核对时校验原任务提交标记与当前证书指纹。confirmed_success 标记为 succeeded，confirmed_no_write 标记为 failed 后可重试。已有目标确认成功时拒绝无写入结论（409 partial_write_confirmed）。旧版因前次提交未核对而在写入前被拦截、无检查点和结果的后继任务，须在原任务核对后单独确认 confirmed_no_write，保留原部署记录。核对结论、审计和事件在同一事务内保存，不发起供应商请求。"
 	case "objects":
 		s.Summary = "读取指定类型业务资源"
 		s.Response = paged(ref("ResourceObject"))

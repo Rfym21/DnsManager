@@ -230,8 +230,7 @@ func (c *cloudflare) write(ctx context.Context, method, id string, r Record) (Re
 		if err != nil {
 			return Record{}, err
 		}
-		// API edits carry a record fingerprint. Direct callers may pass modified_on.
-		if current.Version != r.Version && RecordVersion(current) != r.Version {
+		if !matchesRecordVersion(current, r.Version) {
 			return Record{}, ErrConflict
 		}
 	}

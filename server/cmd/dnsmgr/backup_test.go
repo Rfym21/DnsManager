@@ -12,6 +12,14 @@ import (
 	"github.com/dns-manager/dnsmgr/server/internal/store"
 )
 
+func backupCommand(ctx context.Context, s *store.Store, box *cryptobox.Box, args []string) error {
+	opts, err := parseBackupOptions(args)
+	if err != nil {
+		return err
+	}
+	return opts.execute(ctx, s, box)
+}
+
 func TestBackupRestoreCLI(t *testing.T) {
 	sourcePath, targetPath := os.Getenv("BACKUP_CLI_SOURCE_DSN_FILE"), os.Getenv("BACKUP_CLI_TARGET_DSN_FILE")
 	if sourcePath == "" || targetPath == "" {

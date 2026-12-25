@@ -109,8 +109,8 @@ func (p *volcProvider) Deploy(ctx context.Context, chain, key string, target Tar
 	if e != nil {
 		return info, e
 	}
-	info = renewedInfo(prior, sha256hex(leaf.Raw), "cert_id", "chain_id")
-	name := certName(leaf.Subject.CommonName, leaf.NotBefore.Unix())
+	info = target.chainInfo(prior, chain, "cert_id", "chain_id")
+	name := target.chainName(certName(leaf.Subject.CommonName, leaf.NotBefore.Unix()), chain)
 	product := target.Config["product"]
 	if product == "" {
 		product = "cdn"
@@ -138,7 +138,7 @@ func (p *volcProvider) Deploy(ctx context.Context, chain, key string, target Tar
 			}
 		}
 	} else if id == "" {
-		body := map[string]any{"Tag": name, "Repeatable": false, "CertificateInfo": map[string]string{"CertificateChain": chain, "PrivateKey": key}}
+		body := map[string]any{"Tag": name, "Repeatable": target.ChainChanged, "CertificateInfo": map[string]string{"CertificateChain": chain, "PrivateKey": key}}
 		if project != "" {
 			body["ProjectName"] = project
 		}

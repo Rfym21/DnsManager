@@ -111,8 +111,8 @@ func (p *wangsuProvider) Deploy(ctx context.Context, chain, key string, target T
 	if e != nil {
 		return info, e
 	}
-	info = renewedInfo(prior, sha256hex(leaf.Raw), "cert_id", "certificate_version", "property_version", "property_id", "validation_id", "deployment_task_id")
-	name := certName(leaf.Subject.CommonName, leaf.NotBefore.Unix())
+	info = target.chainInfo(prior, chain, "cert_id", "certificate_version", "property_version", "property_id", "validation_id", "deployment_task_id")
+	name := target.chainName(certName(leaf.Subject.CommonName, leaf.NotBefore.Unix()), chain)
 	product := target.Config["product"]
 	pro := product == "cdnpro" || product == "cdnpro_certificate"
 	id := target.Config["cert_id"]
@@ -193,7 +193,7 @@ func (p *wangsuProvider) Deploy(ctx context.Context, chain, key string, target T
 			serial := strings.ToLower(leaf.SerialNumber.Text(16))
 			for _, row := range anyList(obj(v)["ssl-certificate"]) {
 				m := obj(row)
-				if strings.EqualFold(text(m["certificate-serial"]), serial) {
+				if !target.ChainChanged && strings.EqualFold(text(m["certificate-serial"]), serial) {
 					id = text(m["certificate-id"])
 					break
 				}

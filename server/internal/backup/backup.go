@@ -25,10 +25,8 @@ const MaxArchiveBytes int64 = 1 << 30
 
 var safeName = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
 
-// The complete current schema is explicit so an unrelated table cannot silently
-// be published in a backup, and future schema changes cannot omit new data.
-// Historical compatibility tables remain included for complete restoration.
-var Tables = []string{"users", "domain_grants", "sessions", "api_tokens", "provider_accounts", "domains", "objects", "jobs", "job_events", "audit_events", "settings", "login_attempts", "owner_registry", "migration_imports", "job_items", "worker_heartbeats", "notification_outbox", "login_tickets", "object_schedule_state", "legacy_identities", "legacy_resources", "migration_manifests", "legacy_id_map", "legacy_api_credentials", "migration_archives", "business_events", "dns_challenge_intents", "goose_db_version"}
+// Tables is the explicit schema included in a complete archive.
+var Tables = store.ApplicationTables()
 
 type Column struct {
 	Name     string  `json:"name"`

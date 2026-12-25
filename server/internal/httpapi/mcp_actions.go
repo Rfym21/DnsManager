@@ -20,6 +20,44 @@ func renameParameter(args map[string]any, from, to string) {
 	}
 }
 
+// Domains store the displayed category name, while the MCP alias cid carries an object ID.
+func (a *API) mcpDomainCategory(r *http.Request, args map[string]any, listing bool) error {
+	raw, exists := args["cid"]
+	if !exists {
+		return nil
+	}
+	delete(args, "cid")
+	if _, native := args["category"]; native {
+		return nil
+	}
+	if raw == "0" || raw == json.Number("0") {
+		if listing {
+			// An empty native category filter means all categories.
+			args["cid"] = "0"
+		} else {
+			args["category"] = ""
+		}
+		return nil
+	}
+	id, ok := raw.(string)
+	if !ok || !validResourceID(id) {
+		return fmt.Errorf("invalid category id")
+	}
+	category, err := a.Store.Object(r.Context(), id)
+	if err != nil || category.Kind != "categories" {
+		return fmt.Errorf("invalid category id")
+	}
+	var data struct{ Name string }
+	if err := json.Unmarshal(category.Data, &data); err != nil {
+		return fmt.Errorf("invalid category data")
+	}
+	if data.Name == "" {
+		data.Name = category.Name
+	}
+	args["category"] = data.Name
+	return nil
+}
+
 // objectArguments translates flat tool calls into the normal versioned resource input.
 func (a *API) objectArguments(r *http.Request, kind string, parts []string, body map[string]any) error {
 	name, _ := body["name"].(string)

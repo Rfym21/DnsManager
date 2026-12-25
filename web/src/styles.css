@@ -26,3 +26,5 @@
 .release-card h3 {margin-top:24px}
 .release-notes {white-space:pre-wrap;color:var(--sub)}
 .table-scroll th{white-space:nowrap}
+.domain-filters{flex-wrap:wrap;justify-content:flex-start}
+.domain-filters > :is(input,select){flex-grow:1}

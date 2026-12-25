@@ -168,6 +168,10 @@ func (q *qingDNS) GetRecord(ctx context.Context, id string) (Record, error) {
 	if err != nil {
 		return Record{}, err
 	}
+	return q.groupRecord(data, id)
+}
+
+func (q *qingDNS) groupRecord(data map[string]any, id string) (Record, error) {
 	for _, r := range q.normalize(data) {
 		if r.ID == id {
 			return r, nil
@@ -230,8 +234,15 @@ func (q *qingDNS) write(ctx context.Context, id string, r Record) (Record, error
 		if members > 1 && (relative(str(d, "domain_name"), q.zoneName) != r.Name || str(d, "rd_type") != r.Type || integer(d, "view_id") != targetLine) {
 			return Record{}, errors.New("shared Qingcloud record group cannot change name, type or line through a single value")
 		}
-		if r.Version != "" && r.Version != str(d, "create_time") {
-			return Record{}, ErrConflict
+		if r.Version != "" {
+			// Check the selected value from the same group snapshot we will rewrite.
+			current, err := q.groupRecord(d, id)
+			if err != nil {
+				return Record{}, err
+			}
+			if !matchesRecordVersion(current, r.Version) {
+				return Record{}, ErrConflict
+			}
 		}
 		found := false
 		for _, g := range arr(d, "record") {

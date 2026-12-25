@@ -13,3 +13,9 @@ func RecordVersion(record Record) string {
 	hash := sha256.Sum256(raw)
 	return hex.EncodeToString(hash[:])
 }
+
+// API edits carry the fingerprint of the old row. Direct provider callers may
+// pass its native timestamp instead, or omit the precondition entirely.
+func matchesRecordVersion(current Record, expected string) bool {
+	return expected == "" || current.Version == expected || RecordVersion(current) == expected
+}

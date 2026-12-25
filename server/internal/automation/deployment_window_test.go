@@ -101,7 +101,7 @@ func TestDeploymentWindowWaitDoesNotConsumeAttempt(t *testing.T) {
 		t.Fatalf("window consumed attempt: %+v err=%v", completed, err)
 	}
 	var events int
-	s.DB.QueryRow("SELECT COUNT(*) FROM business_events WHERE event_key=?", "job:"+job.ID).Scan(&events)
+	s.DB.QueryRow("SELECT COUNT(*) FROM business_events WHERE event_key LIKE ?", "job:"+job.ID+"%").Scan(&events)
 	if events != 0 {
 		t.Fatal("window wait emitted a terminal failure notification")
 	}

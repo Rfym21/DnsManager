@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"net/http"
 	"net/url"
@@ -180,12 +179,11 @@ func (p *cdnProvider) Deploy(ctx context.Context, chain, key string, target Targ
 		if previous := text(info["uuid"]); previous != "" {
 			id = previous
 		}
-		fingerprint := sha256hex(leaf.Raw)
+		fingerprint := ChainDigest(chain)
 		if id != "" {
 			existing, err := p.call(ctx, http.MethodGet, "/client/v1/certificates/"+url.PathEscape(id), nil, h)
 			if err == nil {
-				block, _ := pem.Decode([]byte(text(obj(existing)["certificate"])))
-				if block != nil && sha256hex(block.Bytes) == fingerprint {
+				if ChainDigest(text(obj(existing)["certificate"])) == fingerprint {
 					info["uuid"], info["fingerprint"] = id, fingerprint
 					return info, nil
 				}
@@ -378,12 +376,12 @@ func (p *dogeProvider) Validate(ctx context.Context) error {
 	return e
 }
 func (p *dogeProvider) Deploy(ctx context.Context, chain, key string, target Target, prior Info) (Info, error) {
-	info := cloneInfo(prior)
+	info := target.chainInfo(prior, chain, "cert_id")
 	leaf, _, _, e := parsePair(chain, key)
 	if e != nil {
 		return info, e
 	}
-	name := certName(leaf.Subject.CommonName, leaf.NotBefore.Unix())
+	name := target.chainName(certName(leaf.Subject.CommonName, leaf.NotBefore.Unix()), chain)
 	id := text(info["cert_id"])
 	if id == "" {
 		v, err := p.call(ctx, "/cdn/cert/list.json", nil)

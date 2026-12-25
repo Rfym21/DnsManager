@@ -29,6 +29,9 @@ type RetryError struct {
 
 func (e *RetryError) Error() string { return e.Err.Error() }
 
+// Unwrap preserves the underlying cause, including lock contention.
+func (e *RetryError) Unwrap() error { return e.Err }
+
 type Worker struct {
 	Store       *store.Store
 	ID          string

@@ -51,12 +51,8 @@ type k8sProvider struct {
 	token string
 }
 
-func newK8s(cfg map[string]string, opts Options) (Provider, error) {
-	var kc kubeConfig
-	if err := yaml.Unmarshal([]byte(cfg["kubeconfig"]), &kc); err != nil {
-		return nil, errors.New("invalid Kubernetes kubeconfig")
-	}
-	clusterName, userName := "", ""
+func (kc *kubeConfig) activeCluster() (endpoint, ca, userName string, err error) {
+	clusterName := ""
 	for _, entry := range kc.Contexts {
 		if entry.Name == kc.Current {
 			clusterName = entry.Context.Cluster
@@ -64,17 +60,37 @@ func newK8s(cfg map[string]string, opts Options) (Provider, error) {
 		}
 	}
 	if clusterName == "" || userName == "" {
-		return nil, errors.New("Kubernetes current-context is missing")
+		return "", "", "", errors.New("Kubernetes current-context is missing")
 	}
-	endpoint, ca := "", ""
 	for _, entry := range kc.Clusters {
 		if entry.Name == clusterName {
 			endpoint = entry.Cluster.Server
 			ca = entry.Cluster.CA
 			if entry.Cluster.Skip {
-				return nil, errors.New("Kubernetes requires verified TLS; remove insecure-skip-tls-verify and supply CA data")
+				return "", "", "", errors.New("Kubernetes requires verified TLS; remove insecure-skip-tls-verify and supply CA data")
 			}
 		}
+	}
+	return endpoint, ca, userName, nil
+}
+
+func kubeEndpoint(raw string) string {
+	var kc kubeConfig
+	if yaml.Unmarshal([]byte(raw), &kc) != nil {
+		return ""
+	}
+	endpoint, _, _, _ := kc.activeCluster()
+	return endpoint
+}
+
+func newK8s(cfg map[string]string, opts Options) (Provider, error) {
+	var kc kubeConfig
+	if err := yaml.Unmarshal([]byte(cfg["kubeconfig"]), &kc); err != nil {
+		return nil, errors.New("invalid Kubernetes kubeconfig")
+	}
+	endpoint, ca, userName, err := kc.activeCluster()
+	if err != nil {
+		return nil, err
 	}
 	token, cert, key := "", "", ""
 	for _, entry := range kc.Users {

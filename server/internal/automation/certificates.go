@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"reflect"
 	"strings"
 	"time"
 
@@ -134,6 +135,10 @@ func (r *Runner) deployAccount(ctx context.Context, j store.Job) (any, error) {
 	}
 	return map[string]bool{"connected": true}, nil
 }
+func (d CertificateData) jobResult() map[string]any {
+	return map[string]any{"status": d.Status, "fingerprint": d.Fingerprint, "not_after": d.NotAfter}
+}
+
 func (r *Runner) certificate(ctx context.Context, j store.Job) (any, error) {
 	o, err := r.Store.Object(ctx, j.ResourceID)
 	if err != nil {
@@ -172,19 +177,30 @@ func (r *Runner) certificate(ctx context.Context, j store.Job) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	provider, err := certprovider.New(issuer.Provider, issuer.Config, certprovider.Options{Logger: r.logger(j), HTTPClient: client})
-	if err != nil {
-		return nil, err
-	}
 	var payload struct {
 		Action string `json:"action"`
 	}
 	json.Unmarshal(j.Payload, &payload)
-	cp := d.Checkpoint
+	var cp certprovider.Checkpoint
 	if len(j.Checkpoint) > 0 {
+		// Job checkpoints are written first. Decode into an empty value so
+		// omitted order IDs and challenges cannot leak in from the prior order.
 		if err = json.Unmarshal(j.Checkpoint, &cp); err != nil {
 			return nil, err
 		}
+		// The worker may have lost its lease after committing the material
+		// but before marking the job done. No further CA calls are needed.
+		if (payload.Action == "renew" || payload.Action == "execute") && cp.Stage == "complete" && d.Status == "issued" && reflect.DeepEqual(cp, d.Checkpoint) {
+			if err = r.check(ctx, j); err != nil {
+				return nil, err
+			}
+			return d.jobResult(), nil
+		}
+	} else if payload.Action == "renew" && d.Status == "issued" && d.Checkpoint.Stage == "complete" {
+		// Only a fresh renewal of a committed certificate starts a new order.
+		cp.Account = d.Checkpoint.Account
+	} else {
+		cp = d.Checkpoint
 	}
 	if cp.Account.KeyPEM == "" {
 		cp.Account = issuer.State
@@ -201,11 +217,17 @@ func (r *Runner) certificate(ctx context.Context, j store.Job) (any, error) {
 				return err
 			}
 		}
-		_, err := r.Store.SaveObjectRuntime(ctx, o, j, map[string]any{"checkpoint": next, "status": next.Stage}, "", nil)
+		status := next.Stage
+		if status == "issued" || status == "complete" {
+			// The CA can finish before download or cleanup. Publish issued
+			// together with the new key, chain and fingerprint below.
+			status = "pending"
+		}
+		_, err := r.Store.SaveObjectRuntime(ctx, o, j, map[string]any{"checkpoint": next, "status": status}, "", nil)
 		return err
 	}
 	callback := &challengeDNS{runner: r, job: j}
-	provider, err = certprovider.New(issuer.Provider, issuer.Config, certprovider.Options{Logger: r.logger(j), DNS: callback, SaveCheckpoint: save, HTTPClient: client})
+	provider, err := certprovider.New(issuer.Provider, issuer.Config, certprovider.Options{Logger: r.logger(j), DNS: callback, SaveCheckpoint: save, HTTPClient: client})
 	if err != nil {
 		return nil, err
 	}
@@ -258,9 +280,6 @@ func (r *Runner) certificate(ctx context.Context, j store.Job) (any, error) {
 		d.Status = "cancelled"
 		d.AutoRenew = false
 	} else {
-		if payload.Action == "renew" && cp.Stage == "issued" {
-			cp = certprovider.Checkpoint{Account: cp.Account}
-		}
 		result, e := provider.Issue(ctx, certprovider.Request{Domains: d.Domains, KeyType: d.KeyType, KeySize: d.KeySize, PreferredChain: d.PreferredChain}, &cp, callback, save)
 		if e != nil {
 			var uncertain interface{ UnknownResult() bool }
@@ -276,14 +295,13 @@ func (r *Runner) certificate(ctx context.Context, j store.Job) (any, error) {
 		d.NotAfter = result.NotAfter
 		d.Fingerprint = result.Fingerprint
 		d.Status = "issued"
-		d.Checkpoint = cp
 	}
 	d.Checkpoint = cp
 	if _, err = r.Store.SaveObjectRuntime(ctx, o, j, map[string]any{"fullchain": d.Fullchain, "private_key": d.PrivateKey, "issuer": d.Issuer, "not_before": d.NotBefore, "not_after": d.NotAfter, "fingerprint": d.Fingerprint, "status": d.Status, "checkpoint": d.Checkpoint, "auto_renew": d.AutoRenew}, "", nil); err != nil {
 		return nil, err
 	}
 	r.Store.Audit(ctx, j.OwnerID, "certificate."+payload.Action, "certificate", o.ID, "", "", map[string]string{"job_id": j.ID, "status": d.Status})
-	return map[string]any{"status": d.Status, "fingerprint": d.Fingerprint, "not_after": d.NotAfter}, nil
+	return d.jobResult(), nil
 }
 func (r *Runner) deployment(ctx context.Context, j store.Job) (any, error) {
 	o, err := r.Store.Object(ctx, j.ResourceID)
@@ -318,7 +336,7 @@ func (r *Runner) deployment(ctx context.Context, j store.Job) (any, error) {
 	if account.Kind != "deploy_accounts" {
 		return nil, errors.New("invalid deployment account")
 	}
-	var config DeployAccountData
+	var config deploymentAccount
 	if err = json.Unmarshal(account.Data, &config); err != nil {
 		return nil, err
 	}
@@ -326,7 +344,7 @@ func (r *Runner) deployment(ctx context.Context, j store.Job) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var cert CertificateData
+	var cert deploymentCertificate
 	if err = json.Unmarshal(certificate.Data, &cert); err != nil {
 		return nil, err
 	}
@@ -343,8 +361,9 @@ func (r *Runner) deployment(ctx context.Context, j store.Job) (any, error) {
 	}
 	observedClient, acceptedRequests := observeDeploymentClient(opts.HTTPClient)
 	opts.HTTPClient = observedClient
+	version := DeploymentVersion{Chain: deployprovider.ChainDigest(cert.Fullchain), Destination: config.Destination}
 	opts.Checkpoint = func(ctx context.Context, info deployprovider.Info) error {
-		info = deploymentPendingInfo(info, j.ID, cert.Fingerprint)
+		info = version.pendingInfo(info, j.ID, cert.Fingerprint)
 		if err := r.Store.CheckpointJob(ctx, j, info); err != nil {
 			return err
 		}
@@ -364,25 +383,41 @@ func (r *Runner) deployment(ctx context.Context, j store.Job) (any, error) {
 	if err = r.check(ctx, j); err != nil {
 		return nil, err
 	}
-	if deploymentSubmissionPending(d.Info) {
+	// The job checkpoint can outlive a target change or a newer deployment.
+	// Keep its replay guards, but load remote IDs only from the current object.
+	var checkpoint deployprovider.Info
+	if len(j.Checkpoint) > 0 {
+		if err = json.Unmarshal(j.Checkpoint, &checkpoint); err != nil {
+			return nil, &UnknownError{Message: "部署检查点无法读取，请核对外部平台后处理"}
+		}
+	}
+	if deploymentSubmissionPending(d.Info) || deploymentSubmissionPending(checkpoint) {
 		return nil, &UnknownError{Message: "上次部署已提交但结果未确认，请核对外部平台后处理"}
 	}
-	if len(j.Checkpoint) > 0 {
-		if err = json.Unmarshal(j.Checkpoint, &d.Info); err != nil {
-			return nil, errors.New("invalid deployment checkpoint")
-		}
+	if complete := deploymentCompletedResult(checkpoint, j.ID, cert.Fingerprint); complete != nil {
+		return complete, nil
 	}
 	if complete := deploymentCompletedResult(d.Info, j.ID, cert.Fingerprint); complete != nil {
 		return complete, nil
 	}
-	if deploymentSubmissionPending(d.Info) {
-		return nil, &UnknownError{Message: "上次部署已提交但结果未确认，请核对外部平台后处理"}
+	previous := deployedVersion(d.Info)
+	if previous.Chain == "" {
+		previous.Chain = cert.LegacyChain
 	}
-	d.Info = deploymentPendingInfo(d.Info, j.ID, cert.Fingerprint)
+	if previous.Destination != version.Destination {
+		// Remote resource IDs cannot be carried across account endpoints.
+		d.Info = deployprovider.Info{}
+		previous.Save(d.Info)
+	}
+	// A successful item from an older submission is not evidence of a write
+	// by this job. Preserve resource IDs, but scope item receipts to this run.
+	delete(d.Info, "results")
+	d.Info = version.pendingInfo(d.Info, j.ID, cert.Fingerprint)
 	if err = opts.Checkpoint(ctx, d.Info); err != nil {
 		return nil, err
 	}
-	info, err := provider.Deploy(ctx, cert.Fullchain, cert.PrivateKey, deployprovider.Target{Config: d.Target, Domains: cert.Domains}, d.Info)
+	target := deployprovider.Target{Config: d.Target, Domains: cert.Domains, ChainChanged: previous.Chain != "" && previous.Chain != version.Chain && cert.Fingerprint == d.DeployedFingerprint}
+	info, err := provider.Deploy(ctx, cert.Fullchain, cert.PrivateKey, target, d.Info)
 	if err != nil {
 		// Provider errors can echo submitted material in an ordinary message
 		// field. Remove it before persisting item results or job errors.
@@ -420,6 +455,7 @@ func (r *Runner) deployment(ctx context.Context, j store.Job) (any, error) {
 		return nil, &UnknownError{Message: "部署请求结果尚未确认，请核对外部平台后处理"}
 	}
 	info = deploymentClearMarkers(info)
+	version.Save(info)
 	d.Info = info
 	d.DeployedFingerprint = cert.Fingerprint
 	d.LastRun = time.Now().UTC()
@@ -513,17 +549,24 @@ func (c *challengeDNS) Present(ctx context.Context, ch certprovider.Challenge) (
 		return nil, intentErr
 	}
 	hadIntent := intentErr == nil
+	var rrsetTTL int
 	for pageNumber := 1; pageNumber <= 100; pageNumber++ {
 		page, e := provider.ListRecords(ctx, dns.ListOptions{Name: relative, Type: ch.Type, Page: pageNumber, PageSize: 100})
 		if e != nil {
 			return nil, e
 		}
 		for _, record := range page.Rows {
+			if record.Name != relative || record.Type != ch.Type {
+				continue
+			}
+			if ch.Type == "TXT" && record.TTL > 0 && (record.Line == "" || record.Line == "default") {
+				rrsetTTL = record.TTL
+			}
 			matches := record.Value == ch.Value
 			for _, value := range record.Values {
 				matches = matches || value == ch.Value
 			}
-			if record.Name == relative && record.Type == ch.Type && matches {
+			if matches {
 				if hadIntent {
 					if _, e = c.runner.Store.DB.ExecContext(ctx, "UPDATE dns_challenge_intents SET state='confirmed',record_id=?,updated_at=UTC_TIMESTAMP(6) WHERE job_id=? AND challenge_key=?", record.ID, c.job.ID, intentKey); e != nil {
 						return nil, e
@@ -576,6 +619,9 @@ func (c *challengeDNS) Present(ctx context.Context, ch certprovider.Challenge) (
 	ttl = max(ttl, 60)
 	if provider.Descriptor().Capabilities.ZoneTTL {
 		ttl = 1 // Keep the shared TTL when adding a temporary verification record.
+	} else if rrsetTTL > 0 && line == "default" {
+		// PowerDNS and Route 53 update the TTL of every value in the RRset.
+		ttl = rrsetTTL
 	}
 	record, err := provider.CreateRecord(ctx, dns.Record{Name: relative, Type: ch.Type, Value: ch.Value, TTL: ttl, Line: line, Enabled: true})
 	if err != nil {

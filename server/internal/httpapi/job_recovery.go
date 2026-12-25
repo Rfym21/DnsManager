@@ -91,6 +91,18 @@ func (a *API) retryJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer release()
+	if j.Kind == "deployments" {
+		unlock, err := a.Store.LockResources(r.Context(), []string{"job-submit:" + j.ResourceID})
+		if err != nil {
+			a.internal(w, r, err)
+			return
+		}
+		defer unlock()
+		if err = a.Store.CheckJobSubmission(r.Context(), j.ResourceID); err != nil {
+			a.internal(w, r, err)
+			return
+		}
+	}
 	if j.Kind == "record_batch" || j.Kind == "schedules" || j.Kind == "monitors" || j.Kind == "optimizations" {
 		if err := a.reconcileDNSJob(r.Context(), j); err != nil {
 			a.internal(w, r, err)
@@ -121,7 +133,7 @@ func (a *API) retryJob(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
-	result, err := tx.ExecContext(r.Context(), "UPDATE jobs SET state='queued',attempt=0,cancel_requested=FALSE,error_code='',error_message='',next_run_at=UTC_TIMESTAMP(6),lease_owner=NULL,lease_until=NULL,completed=(SELECT COUNT(*) FROM job_items WHERE job_id=? AND state='succeeded'),updated_at=UTC_TIMESTAMP(6) WHERE id=? AND state IN ('failed','partial','unknown')", j.ID, j.ID)
+	result, err := tx.ExecContext(r.Context(), "UPDATE jobs SET state='queued',attempt=0,cancel_requested=FALSE,error_code='',error_message='',result_ciphertext=NULL,next_run_at=UTC_TIMESTAMP(6),lease_owner=NULL,lease_until=NULL,completed=(SELECT COUNT(*) FROM job_items WHERE job_id=? AND state='succeeded'),updated_at=UTC_TIMESTAMP(6) WHERE id=? AND state IN ('failed','partial','unknown')", j.ID, j.ID)
 	if err != nil {
 		a.internal(w, r, err)
 		return

@@ -25,6 +25,12 @@ API 契约为 [server/openapi.json](server/openapi.json)（OpenAPI 3.1），前�
 
 未提供真实平台凭据的集成仍需要部署者联调；协议夹具、目录登记和编译成功不代替真实签发或部署。
 
+### Excel 导入和部署核对
+
+XLSX 导出将多值记录按值分行。编辑后重新导入时，请保留每组的所有行和 `rrset`、`rrset_size` 两列。预览会检查启用状态、代理状态和 MX 优先级。若目标平台无法保留停用或代理状态，相关记录会被拦截。华为云同组 MX 的优先级不一致时，整组无法提交。
+
+部署任务出现 `unknown` 或 `partial` 时，先在目标平台逐项核对。所有目标完成后才能确认成功，确定各目标均未写入后，才可选择“确认没有发生任何外部写入”并重试。若旧版还留有被这次提交拦截的后继任务，请先核对原任务，再对确实未发出请求的后继任务确认未写入。
+
 ## MCP 接入与在线更新
 
 MCP 提供上游同名的 28 个工具，并按本项目的 API 扩展动作。资源使用本项目查询返回的 UUID；参数以本项目 OpenAPI 为准。常用旧字段（如记录的 subdomain、recordid 和列表的 kw、pagesize）保留别名转换。
@@ -162,7 +168,9 @@ sha256sum --ignore-missing -c checksums.txt
 
 升级前停止写入和 Worker，保存数据库及 `/data/master.key`，再构建新镜像并运行 `dnsmgr migrate` 升级本应用的表结构；使用 `dnsmgr run` 时也会在启动前自动检查并升级结构。密钥丢失将无法解密凭据。`docker compose down` 保留卷；带 `-v` 会删除数据卷，不用于常规升级。
 
-Go 完整备份示例（先停止 API 和 Worker）：
+升级旧库时，服务首次启动前会校验已有密文，耗时随数据量增加。服务启动时在 `settings` 中写入主密钥校验标记，后续启动验证该标记。已有数据时不会自动补建缺失的密钥。若校验失败，请停止升级，核对数据库和原状态卷是否匹配，并保留原密钥与备份。
+
+停止 API 和 Worker 后执行完整备份。
 
 ```bash
 docker compose stop dnsmgr
@@ -170,6 +178,8 @@ docker compose run --rm --no-deps dnsmgr backup --archive /data/backup.enc --go-
 ```
 
 备份归档不包含主密钥；另行安全保存 `master.key`、Compose secrets 与 `/exports`。恢复要求**相同数据库引擎、匹配的表结构、相同主密钥，以及已初始化但没有应用数据的目标数据库**，执行 `restore --archive /data/backup.enc --go-frozen --dry-run` 后再正式恢复。未记录数据库引擎的旧归档按 MySQL 处理；不支持通过备份跨引擎转换数据。SQLite 使用应用备份命令时也须停止 API/Worker，不要只复制仍在写入的 `.db` 文件。恢复不会回滚远端 DNS、CA 或云部署的实际状态，需核对远端。
+
+预演请使用 `--go-frozen --dry-run`，或写作 `--go-frozen=true --dry-run`。命令会拒绝用空格分隔的 `--go-frozen true` 及其他多余参数。预演会回滚插入的业务行，MySQL 自增计数器仍可能前移。SQLite 目标文件须已创建并完成迁移。
 
 本地恢复账户：`dnsmgr recover totp USERNAME`；恢复密码需 `RECOVERY_PASSWORD_FILE=/private/password-file dnsmgr recover password USERNAME`。密码文件必须0600，命令会撤销该用户的会话与 PAT，并写审计。
 

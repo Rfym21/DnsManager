@@ -195,13 +195,23 @@ func rpcLine(line string, ali bool) string {
 	return line
 }
 func (r *rpcProvider) normalize(d map[string]any, info bool) Record {
+	// List responses may omit the default line or an unused zero MX priority.
+	// Use the same representation for detail reads before fingerprinting.
+	var row Record
 	if r.kind == "aliyun" {
-		return Record{ID: str(d, "RecordId"), Name: str(d, "RR"), Type: str(d, "Type"), Value: str(d, "Value"), Line: str(d, "Line"), TTL: integer(d, "TTL"), Priority: optionalInt(d, "Priority"), Weight: optionalInt(d, "Weight"), Remark: str(d, "Remark"), Enabled: strings.EqualFold(str(d, "Status"), "ENABLE"), Version: str(d, "UpdateTimestamp")}
+		row = Record{ID: str(d, "RecordId"), Name: str(d, "RR"), Type: str(d, "Type"), Value: str(d, "Value"), Line: str(d, "Line"), TTL: integer(d, "TTL"), Priority: optionalInt(d, "Priority"), Weight: optionalInt(d, "Weight"), Remark: str(d, "Remark"), Enabled: strings.EqualFold(str(d, "Status"), "ENABLE"), Version: str(d, "UpdateTimestamp")}
+	} else if info {
+		row = Record{ID: str(d, "Id"), Name: str(d, "SubDomain"), Type: rpcType(str(d, "RecordType"), false), Value: str(d, "Value"), Line: str(d, "RecordLineId"), TTL: integer(d, "TTL"), Priority: optionalInt(d, "MX"), Weight: optionalInt(d, "Weight"), Remark: str(d, "Remark"), Enabled: integer(d, "Enabled") == 1, Version: str(d, "UpdatedOn")}
+	} else {
+		row = Record{ID: str(d, "RecordId"), Name: str(d, "Name"), Type: rpcType(str(d, "Type"), false), Value: str(d, "Value"), Line: str(d, "LineId"), TTL: integer(d, "TTL"), Priority: optionalInt(d, "MX"), Weight: optionalInt(d, "Weight"), Remark: str(d, "Remark"), Enabled: str(d, "Status") == "ENABLE", Version: str(d, "UpdatedOn")}
 	}
-	if info {
-		return Record{ID: str(d, "Id"), Name: str(d, "SubDomain"), Type: rpcType(str(d, "RecordType"), false), Value: str(d, "Value"), Line: str(d, "RecordLineId"), TTL: integer(d, "TTL"), Priority: optionalInt(d, "MX"), Weight: optionalInt(d, "Weight"), Remark: str(d, "Remark"), Enabled: integer(d, "Enabled") == 1, Version: str(d, "UpdatedOn")}
+	if row.Line == "" {
+		row.Line = rpcLine("", r.kind == "aliyun")
 	}
-	return Record{ID: str(d, "RecordId"), Name: str(d, "Name"), Type: rpcType(str(d, "Type"), false), Value: str(d, "Value"), Line: str(d, "LineId"), TTL: integer(d, "TTL"), Priority: optionalInt(d, "MX"), Weight: optionalInt(d, "Weight"), Remark: str(d, "Remark"), Enabled: str(d, "Status") == "ENABLE", Version: str(d, "UpdatedOn")}
+	if row.Type != "MX" && row.Priority != nil && *row.Priority == 0 {
+		row.Priority = nil
+	}
+	return row
 }
 func (r *rpcProvider) ListRecords(ctx context.Context, o ListOptions) (RecordPage, error) {
 	o = normalizedOptions(o)
@@ -358,7 +368,7 @@ func (r *rpcProvider) write(ctx context.Context, id string, record Record) (Reco
 		if err != nil {
 			return Record{}, err
 		}
-		if current.Version != record.Version {
+		if !matchesRecordVersion(current, record.Version) {
 			return Record{}, ErrConflict
 		}
 	}

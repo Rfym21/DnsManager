@@ -15,6 +15,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -215,38 +216,33 @@ func domainPage(rows []Domain, o ListOptions) DomainPage {
 	end := min(start+o.PageSize, total)
 	return DomainPage{Total: total, Rows: filtered[start:end]}
 }
+
+func recordMatches(r Record, o ListOptions) bool {
+	if o.Name != "" && !strings.EqualFold(r.Name, o.Name) {
+		return false
+	}
+	if o.Type != "" && !strings.EqualFold(r.Type, o.Type) {
+		return false
+	}
+	if o.Value != "" && r.Value != o.Value && !slices.Contains(r.Values, o.Value) {
+		return false
+	}
+	if o.Line != "" && r.Line != o.Line {
+		return false
+	}
+	if o.Enabled != nil && r.Enabled != *o.Enabled {
+		return false
+	}
+	return o.Keyword == "" || strings.Contains(strings.ToLower(r.Name+" "+r.Value), strings.ToLower(o.Keyword))
+}
+
 func recordPage(rows []Record, o ListOptions) RecordPage {
 	o = normalizedOptions(o)
 	filtered := []Record{}
 	for _, r := range rows {
-		if o.Name != "" && !strings.EqualFold(r.Name, o.Name) {
-			continue
+		if recordMatches(r, o) {
+			filtered = append(filtered, r)
 		}
-		if o.Type != "" && !strings.EqualFold(r.Type, o.Type) {
-			continue
-		}
-		if o.Value != "" && r.Value != o.Value {
-			found := false
-			for _, v := range r.Values {
-				if v == o.Value {
-					found = true
-					break
-				}
-			}
-			if !found {
-				continue
-			}
-		}
-		if o.Line != "" && r.Line != o.Line {
-			continue
-		}
-		if o.Enabled != nil && r.Enabled != *o.Enabled {
-			continue
-		}
-		if o.Keyword != "" && !strings.Contains(strings.ToLower(r.Name+" "+r.Value), strings.ToLower(o.Keyword)) {
-			continue
-		}
-		filtered = append(filtered, r)
 	}
 	total := len(filtered)
 	start := (o.Page - 1) * o.PageSize

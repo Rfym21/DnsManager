@@ -160,8 +160,8 @@ func (p *tencentDeployProvider) pollRecord(ctx context.Context, id string, info 
 		}
 	}
 }
-func (p *tencentDeployProvider) upload(ctx context.Context, chain, key, name string, info Info) (string, error) {
-	v, e := p.ssl(ctx, "UploadCertificate", map[string]any{"CertificatePublicKey": chain, "CertificatePrivateKey": key, "CertificateType": "SVR", "Alias": name, "Repeatable": false, "AllowDownload": true})
+func (p *tencentDeployProvider) upload(ctx context.Context, chain, key, name string, target Target, info Info) (string, error) {
+	v, e := p.ssl(ctx, "UploadCertificate", map[string]any{"CertificatePublicKey": chain, "CertificatePrivateKey": key, "CertificateType": "SVR", "Alias": target.chainName(name, chain), "Repeatable": target.ChainChanged, "AllowDownload": true})
 	if e != nil {
 		return "", e
 	}
@@ -188,16 +188,16 @@ func (p *tencentDeployProvider) Deploy(ctx context.Context, chain, key string, t
 	if target.Config["product"] == "update" || target.Config["product"] == "update_new" {
 		return p.update(ctx, chain, key, target, info)
 	}
-	fingerprint := sha256hex(leaf.Raw)
+	fingerprint := ChainDigest(chain)
 	id := text(info["cert_id"])
-	if text(info["fingerprint"]) != fingerprint {
+	if target.ChainChanged || text(info["fingerprint"]) != fingerprint {
 		id = ""
 		delete(info, "cert_id")
 		delete(info, "record_id")
 	}
 	if id == "" {
 		info["fingerprint"] = fingerprint
-		id, e = p.upload(ctx, chain, key, certName(leaf.Subject.CommonName, leaf.NotBefore.Unix()), info)
+		id, e = p.upload(ctx, chain, key, certName(leaf.Subject.CommonName, leaf.NotBefore.Unix()), target, info)
 		if e != nil {
 			return info, e
 		}
@@ -360,15 +360,16 @@ func (p *tencentDeployProvider) verifiedCertificateID(ctx context.Context, id, f
 	if err != nil {
 		return false, err
 	}
-	block, _ := pem.Decode([]byte(text(v["CertificatePublicKey"])))
+	chain := text(v["CertificatePublicKey"])
+	block, _ := pem.Decode([]byte(chain))
 	if block == nil {
 		return false, errors.New("Tencent certificate detail omitted certificate PEM")
 	}
-	certificate, err := x509.ParseCertificate(block.Bytes)
+	_, err = x509.ParseCertificate(block.Bytes)
 	if err != nil {
 		return false, errors.New("Tencent returned invalid certificate PEM")
 	}
-	return sha256hex(certificate.Raw) == fingerprint, nil
+	return ChainDigest(chain) == fingerprint, nil
 }
 func (p *tencentDeployProvider) findUpdatedCertificate(ctx context.Context, info Info, domain, fingerprint string) (string, error) {
 	candidates := append([]string{text(info["updated_cert_id"])}, stringList(info["deployment_cert_ids"])...)
@@ -449,10 +450,10 @@ func (p *tencentDeployProvider) update(ctx context.Context, chain, key string, t
 	if err != nil {
 		return info, err
 	}
-	fingerprint := sha256hex(leaf.Raw)
+	fingerprint := ChainDigest(chain)
 	old := target.Config["cert_id"]
 	identity := sha256hex([]byte(target.Config["product"] + "\n" + old))
-	same := text(info["update_fingerprint"]) == fingerprint && text(info["update_target_identity"]) == identity
+	same := !target.ChainChanged && text(info["update_fingerprint"]) == fingerprint && text(info["update_target_identity"]) == identity
 	if same {
 		old = text(info["update_old_cert_id"])
 	} else {
@@ -548,7 +549,7 @@ func (p *tencentDeployProvider) update(ctx context.Context, chain, key string, t
 		}
 		id := text(info["cert_id"])
 		if id == "" {
-			id, err = p.upload(ctx, chain, key, certName(leaf.Subject.CommonName, leaf.NotBefore.Unix()), info)
+			id, err = p.upload(ctx, chain, key, certName(leaf.Subject.CommonName, leaf.NotBefore.Unix()), target, info)
 			if err != nil {
 				return info, err
 			}

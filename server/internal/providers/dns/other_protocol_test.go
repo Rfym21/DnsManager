@@ -63,7 +63,12 @@ func TestQingcloudGroupProtocol(t *testing.T) {
 	if _, err = p.CreateRecord(ctx, r); err != nil {
 		t.Fatal(err)
 	}
+	r = page.Rows[0]
+	r.Version = RecordVersion(r)
 	r.Value = "192.0.2.3"
+	if _, err = p.UpdateRecord(ctx, "7_2", r); !errors.Is(err, ErrConflict) || writes != 0 {
+		t.Fatalf("sibling fingerprint accepted: writes=%d err=%v", writes, err)
+	}
 	if _, err = p.UpdateRecord(ctx, "7_1", r); err != nil {
 		t.Fatal(err)
 	}

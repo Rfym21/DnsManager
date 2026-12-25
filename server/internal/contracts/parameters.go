@@ -28,6 +28,10 @@ func parameters(route Route, origin string, sources map[string]handlerSource) []
 			queries[key] = scalar("string")
 		}
 	}
+	if origin == "jobs" {
+		queries["kind"] = scalar("string")
+		queries["state"] = scalar("string")
+	}
 	if origin == "objects" {
 		for _, key := range []string{"id", "certificate_id", "certificate_domain", "source_provider", "statuses", "healthy", "job_state", "schedule_type", "expires_within", "search_field", "remark", "mode"} {
 			queries[key] = scalar("string")

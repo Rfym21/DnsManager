@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,10 +33,13 @@ type importNotice struct {
 }
 type importItem struct {
 	dns.Record
-	SourceRow    int    `json:"source_row"`
-	LineName     string `json:"line_name"`
-	LineFallback bool   `json:"line_fallback"`
-	Valid        bool   `json:"valid"`
+	SourceRow        int    `json:"source_row"`
+	LineName         string `json:"line_name"`
+	LineFallback     bool   `json:"line_fallback"`
+	Valid            bool   `json:"valid"`
+	rrset, rrsetSize string
+	proxySpecified   bool
+	lineSpecified    bool
 }
 type importPreview struct {
 	Items    []importItem   `json:"items"`
@@ -111,11 +115,13 @@ func (a *API) recordImportPreview(w http.ResponseWriter, r *http.Request) {
 		a.providerError(w, r, err)
 		return
 	}
-	preview, err := normalizeImportRows(rows, lines, minTTL, domain.ASCIIName, provider.Descriptor().Capabilities)
+	target := provider.Descriptor()
+	preview, err := normalizeImportRows(rows, lines, minTTL, domain.ASCIIName, target.Capabilities)
 	if err != nil {
 		a.fail(w, r, 400, "invalid_import", err.Error())
 		return
 	}
+	preview.prepareForProvider(target, lines)
 	preview.Source = map[string]any{"filename": filepath.Base(header.Filename), "sheet": sheet, "domain_id": domain.ID, "domain_name": domain.Name, "rows": len(rows) - 1, "max_rows": importMaxRows}
 	send(w, 200, preview)
 }
@@ -256,10 +262,31 @@ var importMXValue = regexp.MustCompile(`^(.*?)\s+\|\s+(\d+)$`)
 var importCarrier = regexp.MustCompile(`中国(移动|联通|电信|教育网|广电|铁通|鹏博士|科技网)`)
 var importRegion = regexp.MustCompile(`(东北|华东|华中|华南|西北|西南)地区`)
 
+func importBool(raw string, proxy bool) (value, valid bool) {
+	switch strings.ToLower(raw) {
+	case "true", "1", "yes", "on", "enable", "enabled", "active", "是", "启用", "已启用", "开启", "正常":
+		return true, true
+	case "false", "0", "no", "off", "disable", "disabled", "paused", "否", "禁用", "停用", "暂停", "已停用", "已禁用", "已暂停", "关闭":
+		return false, true
+	case "proxied", "代理", "已代理":
+		return true, proxy
+	case "dns only", "仅dns", "仅解析", "未代理":
+		return false, proxy
+	}
+	return false, false
+}
+
 func normalizeImportRows(rows [][]string, lines []dns.Line, minTTL int, zone string, caps dns.Capabilities) (importPreview, error) {
 	p := importPreview{Items: []importItem{}, Issues: []importNotice{}, Warnings: []importNotice{}}
 	columns := map[string]int{}
-	aliases := map[string]string{"主机记录": "name", "主机名": "name", "name": "name", "记录类型": "type", "类型": "type", "type": "type", "线路类型": "line", "线路": "line", "linename": "line", "line": "line", "记录值": "value", "value": "value", "ttl": "ttl", "权重": "weight", "weight": "weight", "备注": "remark", "remark": "remark", "优先级": "priority", "mx": "priority", "priority": "priority"}
+	aliases := map[string]string{
+		"主机记录": "name", "主机名": "name", "name": "name", "记录类型": "type", "类型": "type", "type": "type",
+		"线路类型": "line", "线路": "line", "linename": "line", "line": "line", "记录值": "value", "value": "value", "ttl": "ttl",
+		"权重": "weight", "weight": "weight", "备注": "remark", "remark": "remark", "优先级": "priority", "mx": "priority", "priority": "priority",
+		"启用": "enabled", "是否启用": "enabled", "状态": "enabled", "记录状态": "enabled", "status": "enabled", "enabled": "enabled",
+		"代理": "proxied", "是否代理": "proxied", "代理状态": "proxied", "proxy": "proxied", "proxied": "proxied",
+		"rrset": "rrset", "rrset_size": "rrset_size",
+	}
 	for i, header := range rows[0] {
 		if key := aliases[strings.ToLower(strings.TrimSpace(header))]; key != "" {
 			if _, duplicate := columns[key]; duplicate {
@@ -293,14 +320,18 @@ func normalizeImportRows(rows [][]string, lines []dns.Line, minTTL int, zone str
 	}
 	for i, row := range rows[1:] {
 		rowNum := i + 2
-		column := func(key string) string {
+		rawColumn := func(key string) string {
 			index, ok := columns[key]
 			if !ok || index >= len(row) {
 				return ""
 			}
-			return strings.TrimSpace(row[index])
+			return row[index]
 		}
+		column := func(key string) string { return strings.TrimSpace(rawColumn(key)) }
 		name, kind, value := column("name"), strings.ToUpper(column("type")), column("value")
+		if kind == "TXT" {
+			value = rawColumn("value")
+		}
 		if name == "" && kind == "" && value == "" {
 			continue
 		}
@@ -318,6 +349,26 @@ func normalizeImportRows(rows [][]string, lines []dns.Line, minTTL int, zone str
 		issue := func(code, message string) {
 			record.Valid = false
 			p.Issues = append(p.Issues, importNotice{rowNum, code, message})
+		}
+		record.rrset, record.rrsetSize = column("rrset"), column("rrset_size")
+		if record.rrset == "" && record.rrsetSize != "" {
+			issue("invalid_rrset", "多值记录缺少 rrset 组号")
+		}
+		if _, present := columns["enabled"]; present {
+			enabled, valid := importBool(column("enabled"), false)
+			record.Enabled = enabled && valid
+			if !valid {
+				issue("invalid_enabled", "启用状态不明确，请填写 true 或 false")
+			} else if !enabled && !caps.Status {
+				issue("unsupported_disabled", "此平台不支持导入停用记录，已阻止导入以免意外启用")
+			}
+		}
+		if _, present := columns["proxied"]; present {
+			proxied, valid := importBool(column("proxied"), true)
+			record.Proxied, record.proxySpecified = proxied, true
+			if !valid {
+				issue("invalid_proxied", "代理状态不明确，请填写 true 或 false")
+			}
 		}
 		if raw := column("ttl"); raw != "" {
 			n, err := strconv.Atoi(raw)
@@ -342,17 +393,22 @@ func normalizeImportRows(rows [][]string, lines []dns.Line, minTTL int, zone str
 		record.Remark = column("remark")
 		if kind == "MX" {
 			priority := 1
+			raw := column("priority")
 			if match := importMXValue.FindStringSubmatch(value); len(match) > 0 {
 				record.Value = match[1]
-				priority, _ = strconv.Atoi(match[2])
+				if raw == "" {
+					raw = match[2]
+				}
 			}
-			if raw := column("priority"); raw != "" {
-				n, err := strconv.Atoi(raw)
+			if raw != "" {
+				n, err := strconv.ParseUint(raw, 10, 16)
 				if err != nil {
 					issue("invalid_priority", "MX 优先级需为 0–65535")
 				} else {
-					priority = n
+					priority = int(n)
 				}
+			} else if record.rrset != "" {
+				issue("invalid_priority", "多值 MX 记录须逐行填写优先级")
 			}
 			record.Priority = &priority
 		}
@@ -366,8 +422,9 @@ func normalizeImportRows(rows [][]string, lines []dns.Line, minTTL int, zone str
 			record.LineFallback = requested != "" && canonicalImportLine(requested) != "默认"
 		}
 		record.Line, record.LineName = line.ID, line.Name
+		record.lineSpecified = found && requested != ""
 		if record.LineFallback {
-			p.Warnings = append(p.Warnings, importNotice{rowNum, "line_fallback", fmt.Sprintf("线路“%s”未匹配，使用“%s”", requested, line.Name)})
+			p.Warnings = append(p.Warnings, importNotice{rowNum, "line_fallback", fmt.Sprintf("线路“%s”未匹配，请核对预览中的目标线路", requested)})
 		}
 		if (kind == "REDIRECT_URL" || kind == "FORWARD_URL") && !caps.Redirect {
 			issue("unsupported_redirect", "此平台不支持 URL 跳转记录")
@@ -378,6 +435,100 @@ func normalizeImportRows(rows [][]string, lines []dns.Line, minTTL int, zone str
 		p.Items = append(p.Items, record)
 	}
 	return p, nil
+}
+
+// prepareForProvider handles write semantics not represented in Capabilities.
+// The batch form submits valid items only, so never leave a partial RRset valid.
+func (p *importPreview) prepareForProvider(target dns.Descriptor, lines []dns.Line) {
+	canProxy := target.ID == "cloudflare" || target.ID == "aliyunesa"
+	proxyLines := map[bool]dns.Line{false: {ID: "0", Name: "仅DNS"}, true: {ID: "1", Name: "代理"}}
+	if canProxy {
+		for _, line := range lines {
+			proxyLines[line.ID == "1"] = line
+		}
+	}
+	groups := make(map[string][]int)
+	for i := range p.Items {
+		item := &p.Items[i]
+		if item.rrset != "" {
+			groups[item.rrset] = append(groups[item.rrset], i)
+		}
+		if canProxy {
+			// Both adapters interpret Line == "1" as proxied even if Proxied is false.
+			if !item.proxySpecified {
+				item.Proxied = item.Line == "1"
+			} else {
+				line := proxyLines[item.Proxied]
+				if item.lineSpecified && item.Line != line.ID {
+					p.Warnings = append(p.Warnings, importNotice{item.SourceRow, "proxy_line_adjusted", fmt.Sprintf("线路与代理状态冲突，已按代理列改为“%s”", line.Name)})
+				}
+				item.Line, item.LineName = line.ID, line.Name
+			}
+		}
+		if item.Proxied && (!canProxy || (item.Type != "A" && item.Type != "AAAA" && item.Type != "CNAME")) {
+			item.Valid = false
+			p.Issues = append(p.Issues, importNotice{item.SourceRow, "unsupported_proxy", "此平台或记录类型不支持代理，已阻止导入以免暴露源站"})
+		}
+		if item.Weight != nil && !target.Capabilities.Weight && item.Type != "SRV" {
+			item.Weight = nil
+			p.Warnings = append(p.Warnings, importNotice{item.SourceRow, "unsupported_weight", "此平台不支持记录权重，将忽略权重列"})
+		}
+		if item.Remark != "" && target.Capabilities.Remark == 0 {
+			item.Remark = ""
+			p.Warnings = append(p.Warnings, importNotice{item.SourceRow, "unsupported_remark", "此平台不支持备注，将忽略备注列"})
+		}
+	}
+	p.prepareRRsets(groups, target.ID)
+}
+
+func (p *importPreview) prepareRRsets(groups map[string][]int, provider string) {
+	merged := make(map[int]bool)
+	for i := range p.Items {
+		first := &p.Items[i]
+		indexes := groups[first.rrset]
+		if len(indexes) == 0 || indexes[0] != i {
+			continue
+		}
+		if problem := p.checkRRset(indexes, provider); problem != "" {
+			for _, index := range indexes {
+				p.Items[index].Valid = false
+			}
+			p.Issues = append(p.Issues, importNotice{first.SourceRow, "invalid_rrset", problem})
+			continue
+		}
+		if provider != "huawei" {
+			p.Warnings = append(p.Warnings, importNotice{first.SourceRow, "rrset_split", fmt.Sprintf("此平台按单值写入，多值记录将拆成 %d 条独立记录", len(indexes))})
+			continue
+		}
+		first.Values = []string{first.Value}
+		for _, index := range indexes[1:] {
+			first.Values = append(first.Values, p.Items[index].Value)
+			merged[p.Items[index].SourceRow] = true
+		}
+	}
+	p.Items = slices.DeleteFunc(p.Items, func(item importItem) bool { return merged[item.SourceRow] })
+}
+
+func (p *importPreview) checkRRset(indexes []int, provider string) string {
+	first := p.Items[indexes[0]]
+	for _, index := range indexes {
+		row := p.Items[index]
+		if len(indexes) < 2 || row.rrsetSize != strconv.Itoa(len(indexes)) {
+			return "多值记录的行数与 rrset_size 不符，已阻止导入整组"
+		}
+		if !row.Valid {
+			return fmt.Sprintf("多值记录的第 %d 行有错误，已阻止导入整组", row.SourceRow)
+		}
+		sameWeight := row.Weight == first.Weight || row.Weight != nil && first.Weight != nil && *row.Weight == *first.Weight
+		if row.Name != first.Name || row.Type != first.Type || row.Line != first.Line || row.TTL != first.TTL ||
+			row.Enabled != first.Enabled || row.Proxied != first.Proxied || row.Remark != first.Remark || !sameWeight {
+			return "同一 rrset 的记录属性不一致，已阻止导入整组"
+		}
+		if provider == "huawei" && row.Type == "MX" && *row.Priority != *first.Priority {
+			return "华为云批量写入不支持同组 MX 使用不同优先级，已阻止导入整组，请在平台上手动设置"
+		}
+	}
+	return ""
 }
 
 func canonicalImportLine(value string) string {
