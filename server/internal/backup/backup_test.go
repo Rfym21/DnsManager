@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -14,7 +15,9 @@ import (
 
 	"github.com/dns-manager/dnsmgr/server/internal/cryptobox"
 	"github.com/dns-manager/dnsmgr/server/internal/database"
+	"github.com/dns-manager/dnsmgr/server/internal/providers/dns"
 	"github.com/dns-manager/dnsmgr/server/internal/store"
+	"github.com/dns-manager/dnsmgr/server/internal/zoneplan"
 )
 
 func isolated(t *testing.T, env string, box *cryptobox.Box) *store.Store {
@@ -184,6 +187,31 @@ func testBackupRestore(t *testing.T, box *cryptobox.Box, source, target *store.S
 	t.Cleanup(func() { clear(t, source); clear(t, target) })
 	seed(t, source)
 	ctx := context.Background()
+	// Cross a chunk boundary, then reference and reuse the same payload. The
+	// second snapshot must still be readable after a full encrypted restore.
+	domain, err := source.Domain(ctx, "domain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	records := make([]dns.Record, 257)
+	for i := range records {
+		records[i] = dns.Record{ID: fmt.Sprint(i), Name: fmt.Sprintf("host%03d", i), Type: "TXT", Value: "  archive fixture  ", TTL: 300, Enabled: true}
+	}
+	first, err := zoneplan.Save(ctx, source, domain, records, "manual")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := zoneplan.Save(ctx, source, domain, records, "manual")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = zoneplan.Reference(ctx, source, first.ID, "baseline", "domain"); err != nil {
+		t.Fatal(err)
+	}
+	var chunks int
+	if err = source.DB.QueryRow("SELECT COUNT(*) FROM zone_snapshot_chunks").Scan(&chunks); err != nil || chunks != 2 {
+		t.Fatalf("snapshot chunks = %d, %v", chunks, err)
+	}
 	if _, _, e := Capture(ctx, source, false); e == nil {
 		t.Fatal("backup without freeze accepted")
 	}
@@ -230,8 +258,17 @@ func testBackupRestore(t *testing.T, box *cryptobox.Box, source, target *store.S
 	if e = target.DB.QueryRow("SELECT COUNT(*) FROM users").Scan(&count); e != nil || count != 0 {
 		t.Fatal("dry-run wrote rows", e)
 	}
+	if e = target.DB.QueryRow("SELECT COUNT(*) FROM zone_snapshot_chunks").Scan(&count); e != nil || count != 0 {
+		t.Fatal("dry-run left snapshot chunks", e)
+	}
 	if _, e = Restore(ctx, target, restored, true, false); e != nil {
 		t.Fatal("restore", e)
+	}
+	for _, snap := range []zoneplan.Snapshot{first, second} {
+		loaded, err := zoneplan.Load(ctx, target, domain.ID, snap.ID)
+		if err != nil || loaded.Generation != snap.Generation || !reflect.DeepEqual(loaded.Records, snap.Records) {
+			t.Fatalf("restored snapshot generation %d unreadable: %v", snap.Generation, err)
+		}
 	}
 	// An explicit restored identity must not collide with the next generated ID.
 	if source.Dialect() == database.PostgreSQL || source.Dialect() == database.SQLite {

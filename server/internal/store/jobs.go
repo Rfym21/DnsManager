@@ -50,10 +50,11 @@ type JobSubmission struct {
 	Scopes    []string `json:"scopes,omitempty"`
 	Token     bool     `json:"token"`
 	TokenHash string   `json:"token_hash,omitempty"`
+	PasskeyID string   `json:"passkey_id,omitempty"`
 }
 
 func Submission(p Principal) *JobSubmission {
-	return &JobSubmission{DomainID: p.DomainID, Scopes: p.Scopes, Token: p.Token, TokenHash: p.TokenHash}
+	return &JobSubmission{DomainID: p.DomainID, Scopes: p.Scopes, Token: p.Token, TokenHash: p.TokenHash, PasskeyID: p.PasskeyID}
 }
 
 type JobEvent struct {
@@ -199,6 +200,37 @@ func (s *Store) CreateJob(ctx context.Context, j Job) (Job, error) {
 			}
 		}
 	}
+	var err error
+	j, err = s.insertJob(ctx, s.DB, j)
+	if err != nil {
+		if IsDuplicate(err) && j.IdempotencyKey != "" {
+			old, e := s.scanJob(s.DB.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE idempotency_key=?", j.IdempotencyKey))
+			if e != nil {
+				return j, e
+			}
+			if old.Kind != j.Kind || old.OwnerID != j.OwnerID || old.ResourceID != j.ResourceID || string(old.Payload) != string(j.Payload) {
+				return j, ErrConflict
+			}
+			return old, nil
+		}
+		return j, err
+	}
+	return s.Job(ctx, j.ID)
+}
+
+// InsertJobTx enqueues a job inside a caller's atomic resource reservation.
+// The caller owns idempotency and holds the resource lock or uses a conditional update.
+func (s *Store) InsertJobTx(ctx context.Context, tx *database.Tx, j Job) error {
+	if !json.Valid(j.Payload) || j.ID == "" || j.Submission == nil {
+		return ErrForbidden
+	}
+	_, err := s.insertJob(ctx, tx, j)
+	return err
+}
+
+func (s *Store) insertJob(ctx context.Context, exec interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, j Job) (Job, error) {
 	if j.ID == "" {
 		id, err := ID()
 		if err != nil {
@@ -224,21 +256,8 @@ func (s *Store) CreateJob(ctx context.Context, j Job) (Job, error) {
 			return j, err
 		}
 	}
-	_, err = s.DB.ExecContext(ctx, "INSERT INTO jobs (id,kind,resource_id,owner_id,domain_id,payload_ciphertext,max_attempts,next_run_at,idempotency_key,occurrence_key,total,context_ciphertext,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))", j.ID, j.Kind, j.ResourceID, j.OwnerID, nullString(j.DomainID), enc, j.MaxAttempts, j.NextRunAt, nullString(j.IdempotencyKey), nullString(j.OccurrenceKey), j.Total, contextCipher)
-	if err != nil {
-		if IsDuplicate(err) && j.IdempotencyKey != "" {
-			old, e := s.scanJob(s.DB.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE idempotency_key=?", j.IdempotencyKey))
-			if e != nil {
-				return j, e
-			}
-			if old.Kind != j.Kind || old.OwnerID != j.OwnerID || old.ResourceID != j.ResourceID || string(old.Payload) != string(j.Payload) {
-				return j, ErrConflict
-			}
-			return old, nil
-		}
-		return j, err
-	}
-	return s.Job(ctx, j.ID)
+	_, err = exec.ExecContext(ctx, "INSERT INTO jobs (id,kind,resource_id,owner_id,domain_id,payload_ciphertext,max_attempts,next_run_at,idempotency_key,occurrence_key,total,context_ciphertext,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))", j.ID, j.Kind, j.ResourceID, j.OwnerID, nullString(j.DomainID), enc, j.MaxAttempts, j.NextRunAt, nullString(j.IdempotencyKey), nullString(j.OccurrenceKey), j.Total, contextCipher)
+	return j, err
 }
 
 // ClaimJob settles abandoned cancellations before returning work to execute.
@@ -368,6 +387,9 @@ func (s *Store) CompleteJob(ctx context.Context, j Job, state string, result any
 }
 
 func (s *Store) jobCompletionEvent(ctx context.Context, tx *database.Tx, j Job, state string) error {
+	if j.Kind == "certificate_check" || j.Kind == "dns_snapshot" {
+		return nil
+	}
 	// Probe completion is routine; monitor transition events are emitted with
 	// the state change. Notification tests cannot recursively notify themselves.
 	if state != "retry" && state != "cancelled" && j.Kind != "notification_channels" && !(j.Kind == "monitors" && state == "succeeded") {
@@ -449,6 +471,15 @@ func (s *Store) SaveJobItem(ctx context.Context, j Job, item JobItem) error {
 	if current != j.FencingToken {
 		return ErrLeaseLost
 	}
+	if err = s.PutJobItemTx(ctx, tx, j, item); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// PutJobItemTx records the public item and progress under an already locked,
+// fenced job row, allowing private receipts to be updated in the same transaction.
+func (s *Store) PutJobItemTx(ctx context.Context, tx *database.Tx, j Job, item JobItem) error {
 	enc, err := s.Box.Seal(fmt.Sprintf("job-item:%s:%d", j.ID, item.Index), item.Detail)
 	if err != nil {
 		return err
@@ -461,8 +492,9 @@ func (s *Store) SaveJobItem(ctx context.Context, j Job, item JobItem) error {
 	if err != nil {
 		return err
 	}
-	return tx.Commit()
+	return nil
 }
+
 func (s *Store) JobItems(ctx context.Context, id string) ([]JobItem, error) {
 	rows, err := s.DB.QueryContext(ctx, "SELECT item_index,resource_id,state,detail_ciphertext FROM job_items WHERE job_id=? ORDER BY item_index", id)
 	if err != nil {

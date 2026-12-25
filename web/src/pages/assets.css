@@ -1,0 +1,8 @@
+.asset-tools {flex-wrap:wrap;align-items:flex-end}
+.asset-filters {align-items:flex-end}
+.asset-filters .field {margin:0;max-width:100%}
+.asset-totals {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-bottom:20px}
+.asset-totals .stat {margin:0;overflow-wrap:anywhere}
+.asset-example {overflow-wrap:anywhere;font-family:monospace}
+.asset-summary {margin-bottom:14px;color:var(--sub)}
+@media(max-width:560px){.asset-filters .field {flex:1 1 100%}.asset-tools .toolbar-group {row-gap:10px}}

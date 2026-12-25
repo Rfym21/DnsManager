@@ -19,7 +19,7 @@ import (
 
 func (a *API) dashboard(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
-	domains, err := a.Store.Domains(r.Context(), p)
+	domains, err := a.Store.RecordDomains(r.Context(), p)
 	if err != nil {
 		a.internal(w, r, err)
 		return
@@ -277,7 +277,7 @@ func (a *API) providerDomains(w http.ResponseWriter, r *http.Request) {
 	send(w, 200, map[string]any{"items": zones.Rows, "pagination": map[string]any{"total": zones.Total}})
 }
 func (a *API) domains(w http.ResponseWriter, r *http.Request) {
-	items, err := a.Store.Domains(r.Context(), principal(r))
+	items, err := a.Store.RecordDomains(r.Context(), principal(r))
 	if err != nil {
 		a.internal(w, r, err)
 		return
@@ -285,10 +285,6 @@ func (a *API) domains(w http.ResponseWriter, r *http.Request) {
 	search := strings.ToLower(r.URL.Query().Get("search"))
 	filtered := []store.Domain{}
 	for _, domain := range items {
-		domain.Permissions = []string{"dns:read"}
-		if allowed, _ := a.Store.CanDomain(r.Context(), principal(r), domain.ID, "dns:write"); allowed {
-			domain.Permissions = append(domain.Permissions, "dns:write")
-		}
 		if (search == "" || strings.Contains(strings.ToLower(domain.Name+" "+domain.Remark), search)) && domainMatches(domain, r.URL.Query()) {
 			filtered = append(filtered, domain)
 		}
@@ -370,7 +366,8 @@ func (a *API) addDomain(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) domain(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	if !a.authorizeDomain(w, r, id, "dns:read") {
+	access, ok := a.authorizeRecords(w, r, id, "dns:read")
+	if !ok {
 		return
 	}
 	d, err := a.Store.Domain(r.Context(), id)
@@ -378,11 +375,7 @@ func (a *API) domain(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
-	d.Permissions = []string{"dns:read"}
-	if allowed, _ := a.Store.CanDomain(r.Context(), principal(r), id, "dns:write"); allowed {
-		d.Permissions = append(d.Permissions, "dns:write")
-	}
-	send(w, 200, d)
+	send(w, 200, access.DomainView(d))
 }
 func (a *API) updateDomain(w http.ResponseWriter, r *http.Request) {
 	if !a.admin(w, r) {
@@ -448,9 +441,22 @@ func (a *API) deleteDomain(w http.ResponseWriter, r *http.Request) {
 	}
 	send(w, 200, map[string]bool{"ok": true})
 }
+func (a *API) authorizeRecords(w http.ResponseWriter, r *http.Request, id, action string) (store.RecordAccess, bool) {
+	access, err := a.Store.RecordAccess(r.Context(), principal(r), id)
+	if err != nil {
+		a.internal(w, r, err)
+		return access, false
+	}
+	if !access.Can(action) {
+		a.internal(w, r, store.ErrForbidden)
+		return access, false
+	}
+	return access, true
+}
 func (a *API) domainProvider(w http.ResponseWriter, r *http.Request, action string) (store.Domain, dns.Provider, bool) {
 	id := chi.URLParam(r, "id")
-	if !a.authorizeDomain(w, r, id, action) {
+	access, ok := a.authorizeRecords(w, r, id, action)
+	if !ok {
 		return store.Domain{}, nil, false
 	}
 	domain, err := a.Store.Domain(r.Context(), id)
@@ -467,6 +473,13 @@ func (a *API) domainProvider(w http.ResponseWriter, r *http.Request, action stri
 	if err != nil {
 		a.fail(w, r, 422, "provider_unavailable", err.Error())
 		return domain, nil, false
+	}
+	if access.Restricted {
+		provider, err = a.Store.RecordProvider(r.Context(), principal(r), id, provider)
+		if err != nil {
+			a.internal(w, r, err)
+			return domain, nil, false
+		}
 	}
 	return domain, provider, true
 }
@@ -508,6 +521,9 @@ func (a *API) writeRecord(w http.ResponseWriter, r *http.Request, create bool) {
 	var err error
 	action := "record.create"
 	if create {
+		if !a.guardMCPWrite(w, r, d, "create", record) {
+			return
+		}
 		result, err = provider.CreateRecord(r.Context(), record)
 	} else {
 		record.ID = chi.URLParam(r, "record")
@@ -522,6 +538,9 @@ func (a *API) writeRecord(w http.ResponseWriter, r *http.Request, create bool) {
 				return
 			}
 		}
+		if !a.guardMCPWrite(w, r, d, "update", record) {
+			return
+		}
 		result, err = provider.UpdateRecord(r.Context(), record.ID, record)
 		action = "record.update"
 	}
@@ -529,7 +548,7 @@ func (a *API) writeRecord(w http.ResponseWriter, r *http.Request, create bool) {
 		a.providerError(w, r, err)
 		return
 	}
-	if err = a.Store.Audit(r.Context(), principal(r).User.ID, action, "record", result.ID, d.ID, middleware.GetReqID(r.Context()), map[string]string{"name": result.Name, "type": result.Type}); err != nil {
+	if err = a.Store.Audit(r.Context(), principal(r).User.ID, action, "record", result.ID, d.ID, middleware.GetReqID(r.Context()), map[string]string{"name": result.Name, "type": result.Type, "version": dns.RecordVersion(result)}); err != nil {
 		a.fail(w, r, 500, "audit_failed_after_write", "平台已接受变更，但审计保存失败，请刷新核对记录后再操作")
 		return
 	}
@@ -541,6 +560,9 @@ func (a *API) deleteRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "record")
+	if !a.guardMCPWrite(w, r, d, "delete", dns.Record{ID: id}) {
+		return
+	}
 	if err := provider.DeleteRecord(r.Context(), id); err != nil {
 		a.providerError(w, r, err)
 		return

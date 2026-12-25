@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -55,15 +56,20 @@ func Lookup(kind string) (Descriptor, bool) {
 	}
 	return Descriptor{}, false
 }
-func implemented(kind string) bool {
-	switch kind {
-	case "dynadot":
-		return true
-	case "cloudflare", "aliyun", "dnspod", "powerdns", "aws", "dynv6", "spaceship", "dnsla", "namesilo", "west", "dnsmgr", "goedge", "technitium", "bt", "huawei", "baidu", "aliyunesa", "tencenteo", "huoshan", "jdcloud", "qingcloud", "henet":
-		return true
-	}
-	return false
+
+var implementedKinds = map[string]bool{
+	"aliyun": true, "aliyunesa": true, "aws": true, "baidu": true, "bt": true,
+	"cloudflare": true, "dnsla": true, "dnsmgr": true, "dnspod": true, "dynadot": true,
+	"dynv6": true, "goedge": true, "henet": true, "huawei": true, "huoshan": true,
+	"jdcloud": true, "namesilo": true, "powerdns": true, "qingcloud": true, "spaceship": true,
+	"technitium": true, "tencenteo": true, "west": true,
 }
+
+// ImplementedKinds returns the supported factory IDs for offline catalog checks.
+func ImplementedKinds() []string { return slices.Sorted(maps.Keys(implementedKinds)) }
+
+func implemented(kind string) bool { return implementedKinds[kind] }
+
 func New(kind string, cfg map[string]string, zoneID, zoneName string) (Provider, error) {
 	return NewWithOptions(kind, cfg, zoneID, zoneName, FactoryOptions{})
 }

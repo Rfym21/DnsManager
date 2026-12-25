@@ -64,7 +64,8 @@ func (a *API) recordImportPreview(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, 400, "invalid_import", "请先选择一个管理域名")
 		return
 	}
-	if !a.authorizeDomain(w, r, id, "dns:read") {
+	access, ok := a.authorizeRecords(w, r, id, "dns:read")
+	if !ok {
 		return
 	}
 	domain, err := a.Store.Domain(r.Context(), id)
@@ -122,6 +123,14 @@ func (a *API) recordImportPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	preview.prepareForProvider(target, lines)
+	if access.Restricted {
+		for _, row := range preview.Items {
+			if row.Valid && !access.Allows(row.Name, row.Type, "create") {
+				a.fail(w, r, 403, "forbidden", "导入文件含超出授权范围的记录")
+				return
+			}
+		}
+	}
 	preview.Source = map[string]any{"filename": filepath.Base(header.Filename), "sheet": sheet, "domain_id": domain.ID, "domain_name": domain.Name, "rows": len(rows) - 1, "max_rows": importMaxRows}
 	send(w, 200, preview)
 }

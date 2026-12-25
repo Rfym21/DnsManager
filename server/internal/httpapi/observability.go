@@ -73,8 +73,8 @@ func (a *API) auditQuery(w http.ResponseWriter, r *http.Request, history bool) {
 		filters = append(filters, "domain_id=?")
 		args = append(args, p.DomainID)
 	} else if !p.Admin() {
-		filters = append(filters, "actor_id=? AND (domain_id IS NULL OR EXISTS (SELECT 1 FROM domain_grants g WHERE g.user_id=? AND g.domain_id=audit_events.domain_id))")
-		args = append(args, p.User.ID, p.User.ID)
+		filters = append(filters, "actor_id=? AND ((domain_id IS NULL AND (action LIKE 'auth.%' OR NOT EXISTS (SELECT 1 FROM record_grants guard WHERE guard.user_id=?))) OR EXISTS (SELECT 1 FROM domain_grants g WHERE g.user_id=? AND g.domain_id=audit_events.domain_id AND NOT EXISTS (SELECT 1 FROM record_grants rg WHERE rg.user_id=g.user_id AND rg.domain_id=g.domain_id)))")
+		args = append(args, p.User.ID, p.User.ID, p.User.ID)
 	}
 	if domain := q.Get("domain_id"); domain != "" {
 		if !a.authorizeDomain(w, r, domain, "dns:read") {

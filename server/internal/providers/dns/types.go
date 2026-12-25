@@ -245,7 +245,9 @@ func relative(name, zone string) string {
 	return name
 }
 func asciiRecordName(name, zone string) (string, error) {
-	s := absolute(name, zone)
+	return asciiRecordLabels(absolute(name, zone))
+}
+func asciiRecordLabels(s string) (string, error) {
 	labels := strings.Split(s, ".")
 	for i, label := range labels {
 		if label == "*" {
@@ -359,4 +361,36 @@ func (b *base) prepare(r Record) (Record, error) {
 		return r, err
 	}
 	return r, nil
+}
+
+// CanonicalRecordHost normalizes an owner as an absolute ASCII name. Wildcards
+// are literal record owners, valid only as the leftmost label.
+func CanonicalRecordHost(name, zone string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || name == "." || strings.HasSuffix(name, "..") {
+		return "", errors.New("invalid record name")
+	}
+	zone, err := CanonicalName(zone)
+	if err != nil {
+		return "", err
+	}
+	if name == "@" {
+		return zone, nil
+	}
+	fqdn := strings.HasSuffix(name, ".")
+	name = strings.TrimSuffix(name, ".")
+	ascii, err := asciiRecordLabels(name)
+	if err != nil {
+		return "", err
+	}
+	if ascii != zone && !strings.HasSuffix(ascii, "."+zone) {
+		if fqdn {
+			return "", errors.New("owner outside zone")
+		}
+		ascii += "." + zone
+	}
+	if len(ascii) > 253 || strings.Contains(strings.TrimPrefix(ascii, "*."), "*") {
+		return "", errors.New("invalid record name")
+	}
+	return ascii, nil
 }

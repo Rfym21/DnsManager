@@ -40,10 +40,11 @@ func paged(item Schema) Schema {
 type registry struct {
 	Schemas map[string]Schema
 	names   map[reflect.Type]string
+	inputs  map[string]string
 }
 
 func newRegistry() *registry {
-	r := &registry{Schemas: map[string]Schema{}, names: map[reflect.Type]string{}}
+	r := &registry{Schemas: map[string]Schema{}, names: map[reflect.Type]string{}, inputs: map[string]string{}}
 	r.Schemas["JSONValue"] = Schema{"description": "Extensible vendor metadata and redacted execution details; only JSON-compatible values are accepted.", "anyOf": []Schema{scalar("null"), scalar("boolean"), scalar("number"), scalar("string"), array(ref("JSONValue")), dict(ref("JSONValue"))}}
 	r.Schemas["JSONObject"] = described(dict(ref("JSONValue")), "A JSON object containing provider-specific configuration or redacted metadata.")
 	return r
@@ -56,6 +57,13 @@ func (r *registry) register(name string, value any) Schema {
 	r.names[t] = name
 	r.Schemas[name] = r.structSchema(t)
 	return ref(name)
+}
+
+// input explicitly allows a shared DTO in a handler's decode call. Do not
+// implicitly accept every response type as a writable request.
+func (r *registry) input(name string, value any) {
+	r.register(name, value)
+	r.inputs[reflect.TypeOf(value).String()] = name
 }
 func (r *registry) typeSchema(t reflect.Type) Schema {
 	if t == reflect.TypeOf(time.Time{}) {

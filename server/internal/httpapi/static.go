@@ -12,6 +12,12 @@ import (
 )
 
 func (a *API) static(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/ddns/update" || strings.HasPrefix(r.URL.Path, "/ddns/update/") {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		http.NotFound(w, r)
+		return
+	}
 	if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/health" || strings.HasPrefix(r.URL.Path, "/health/") {
 		a.fail(w, r, http.StatusNotFound, "not_found", "接口不存在")
 		return

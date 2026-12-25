@@ -1,0 +1,4128 @@
+{
+  "date": "2026-12-25",
+  "version": "2.3.3-dev",
+  "platforms": [
+    {
+      "kind": "dns",
+      "id": "aliyun",
+      "name": "阿里云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestAliyunSignatureAndDNSPodPagination"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "snapshot_page",
+          "name": "快照分页完整性检查",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3-dev",
+            "source": "server/internal/zoneplan/collect_test.go#TestZonePlanAdapterPages"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "remark",
+          "name": "记录备注",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "logs",
+          "name": "变更日志",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "weight_groups",
+          "name": "权重组",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "groups",
+          "name": "记录分组",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "alias_record",
+          "name": "ALIAS 记录"
+        },
+        {
+          "id": "redirect",
+          "name": "URL 转发"
+        },
+        {
+          "id": "sort",
+          "name": "排序"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "dnspod",
+      "name": "腾讯云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestAliyunSignatureAndDNSPodPagination"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "snapshot_page",
+          "name": "快照分页完整性检查",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3-dev",
+            "source": "server/internal/zoneplan/collect_test.go#TestZonePlanAdapterPages"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "remark",
+          "name": "记录备注",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "logs",
+          "name": "变更日志",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "weight",
+          "name": "记录权重"
+        },
+        {
+          "id": "groups",
+          "name": "记录分组",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "aliases",
+          "name": "域名别名",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestAliDNSPodCRUDAndCapabilities"
+          }
+        },
+        {
+          "id": "redirect",
+          "name": "URL 转发"
+        },
+        {
+          "id": "sort",
+          "name": "排序"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "huawei",
+      "name": "华为云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录"
+        },
+        {
+          "id": "remark",
+          "name": "记录备注"
+        },
+        {
+          "id": "weight",
+          "name": "记录权重"
+        },
+        {
+          "id": "sort",
+          "name": "排序"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "baidu",
+      "name": "百度云",
+      "note": "客户端分页",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestCloudRESTProtocols"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "remark",
+          "name": "记录备注"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "west",
+      "name": "西部数码",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "huoshan",
+      "name": "火山引擎",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "remark",
+          "name": "记录备注"
+        },
+        {
+          "id": "weight",
+          "name": "记录权重"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "jdcloud",
+      "name": "京东云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestVolcJDProtocols"
+          }
+        },
+        {
+          "id": "weight",
+          "name": "记录权重"
+        },
+        {
+          "id": "redirect",
+          "name": "URL 转发"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "dnsla",
+      "name": "DNSLA",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "weight",
+          "name": "记录权重"
+        },
+        {
+          "id": "redirect",
+          "name": "URL 转发"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "qingcloud",
+      "name": "青云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestQingcloudGroupProtocol"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestQingcloudGroupProtocol"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestQingcloudGroupProtocol"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestQingcloudGroupProtocol"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestQingcloudGroupProtocol"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestQingcloudGroupProtocol"
+          }
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestQingcloudGroupProtocol"
+          }
+        },
+        {
+          "id": "weight",
+          "name": "记录权重"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "bt",
+      "name": "宝塔域名",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "remark",
+          "name": "记录备注",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "weight",
+          "name": "记录权重"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "cloudflare",
+      "name": "Cloudflare",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestCloudflareDomainPaginationLimit"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestCloudflareCRUDAndPauseRoot"
+          }
+        },
+        {
+          "id": "snapshot_page",
+          "name": "快照分页完整性检查",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3-dev",
+            "source": "server/internal/zoneplan/collect_test.go#TestZonePlanAdapterPages"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录"
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestCloudflareCRUDAndPauseRoot"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestCloudflareCRUDAndPauseRoot"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestCloudflareCRUDAndPauseRoot"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestCloudflareCRUDAndPauseRoot"
+          }
+        },
+        {
+          "id": "remark",
+          "name": "记录备注",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestCloudflareCRUDAndPauseRoot"
+          }
+        },
+        {
+          "id": "sort",
+          "name": "排序"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "aws",
+      "name": "AWS Route 53",
+      "note": "客户端分页",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestRoute53MarkerAndSiblingWrite"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表"
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestRoute53CRUDProtocol"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestRoute53CRUDProtocol"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestRoute53MarkerAndSiblingWrite"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestRoute53CRUDProtocol"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "namesilo",
+      "name": "NameSilo",
+      "note": "客户端分页",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "henet",
+      "name": "HE DNS",
+      "note": "客户端分页",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestHENativeSessionHTMLProtocol"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestHENativeSessionHTMLProtocol"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestHENativeSessionHTMLProtocol"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestHENativeSessionHTMLProtocol"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestHENativeSessionHTMLProtocol"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestHENativeSessionHTMLProtocol"
+          }
+        },
+        {
+          "id": "alias_record",
+          "name": "ALIAS 记录"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "spaceship",
+      "name": "Spaceship",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "alias_record",
+          "name": "ALIAS 记录"
+        },
+        {
+          "id": "redirect",
+          "name": "URL 转发"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "powerdns",
+      "name": "PowerDNS",
+      "note": "客户端分页",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表"
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表"
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestPowerDNSCRUDAndStatuses"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestPowerDNSCRUDAndStatuses"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestPowerDNSCRUDAndStatuses"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestPowerDNSCRUDAndStatuses"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestPowerDNSCRUDAndStatuses"
+          }
+        },
+        {
+          "id": "remark",
+          "name": "记录备注",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/provider_test.go#TestPowerDNSCRUDAndStatuses"
+          }
+        },
+        {
+          "id": "alias_record",
+          "name": "ALIAS 记录"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "technitium",
+      "name": "Technitium",
+      "note": "客户端分页",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "remark",
+          "name": "记录备注",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "aliyunesa",
+      "name": "阿里云ESA",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "remark",
+          "name": "记录备注"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "tencenteo",
+      "name": "腾讯云EO",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/cloud_protocol_test.go#TestEdgeRPCProtocols"
+          }
+        },
+        {
+          "id": "weight",
+          "name": "记录权重"
+        },
+        {
+          "id": "sort",
+          "name": "排序"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "dnsmgr",
+      "name": "同系统对接",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestFormProviderProtocols"
+          }
+        },
+        {
+          "id": "remark",
+          "name": "记录备注"
+        },
+        {
+          "id": "weight",
+          "name": "记录权重"
+        },
+        {
+          "id": "redirect",
+          "name": "URL 转发"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "goedge",
+      "name": "GoEdge智能DNS",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "create_domain",
+          "name": "创建域名"
+        },
+        {
+          "id": "status",
+          "name": "启停记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "remark",
+          "name": "记录备注",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestBTGoEdgeTechnitiumProtocols"
+          }
+        },
+        {
+          "id": "weight",
+          "name": "记录权重"
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "dynadot",
+      "name": "Dynadot",
+      "note": "全域共享 TTL · 客户端分页 · 声明类型 A / AAAA / CNAME / MX / TXT / SRV / REDIRECT_URL / FORWARD_URL",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/dynadot_test.go#TestDynadotDomainAndRecordRoundTrip"
+          }
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/dynadot_test.go#TestDynadotDomainAndRecordRoundTrip"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/dynadot_test.go#TestDynadotDomainAndRecordRoundTrip"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/dynadot_test.go#TestDynadotDomainAndRecordRoundTrip"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/dynadot_test.go#TestDynadotDomainAndRecordRoundTrip"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/dynadot_test.go#TestDynadotDomainAndRecordRoundTrip"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/dynadot_test.go#TestDynadotDomainAndRecordRoundTrip"
+          }
+        },
+        {
+          "id": "redirect",
+          "name": "URL 转发",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/dynadot_test.go#TestDynadotDomainAndRecordRoundTrip"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "dns",
+      "id": "dynv6",
+      "name": "dynv6",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "验证账户"
+        },
+        {
+          "id": "list_domains",
+          "name": "域名列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "list_records",
+          "name": "记录列表",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "get_record",
+          "name": "读取记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "create_record",
+          "name": "新增记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "update_record",
+          "name": "修改记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        },
+        {
+          "id": "delete_record",
+          "name": "删除记录",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/dns/other_protocol_test.go#TestRESTProviderProtocols"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "btpanel",
+      "name": "宝塔面板",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "btwin",
+      "name": "宝塔Win极速版",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "kangle",
+      "name": "Kangle用户",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "kangleadmin",
+      "name": "Kangle管理员",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "safeline",
+      "name": "雷池WAF",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "btwaf",
+      "name": "堡塔云WAF",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "cdnfly",
+      "name": "Cdnfly",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "lecdn",
+      "name": "LeCDN",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "goedge",
+      "name": "GoEdge",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "uusec",
+      "name": "南墙WAF",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "opanel",
+      "name": "1Panel",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "mwpanel",
+      "name": "MW面板",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "acepanel",
+      "name": "AcePanel",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "ratpanel",
+      "name": "耗子面板",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "xp",
+      "name": "小皮面板",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "amh",
+      "name": "AMH面板",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "cloudpanel",
+      "name": "CloudPanel",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "directadmin",
+      "name": "DirectAdmin",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "synology",
+      "name": "群晖面板",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "lucky",
+      "name": "Lucky",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "fnos",
+      "name": "飞牛OS",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_files_test.go#TestFnOSDeploymentWireInventoryStdinAndServiceSequence"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "nginxproxymanager",
+      "name": "Nginx Proxy Manager",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "proxmox",
+      "name": "Proxmox VE",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "k8s",
+      "name": "K8S",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "aliyun",
+      "name": "阿里云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "tencent",
+      "name": "腾讯云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "huawei",
+      "name": "华为云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "ucloud",
+      "name": "UCloud",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "qiniu",
+      "name": "七牛云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "doge",
+      "name": "多吉云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "axisnow",
+      "name": "AxisNow",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "upyun",
+      "name": "又拍云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "baidu",
+      "name": "百度云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "ksyun",
+      "name": "金山云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "huoshan",
+      "name": "火山引擎",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "west",
+      "name": "西部数码",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "wangsu",
+      "name": "网宿科技",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "baishan",
+      "name": "白山云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "ctyun",
+      "name": "天翼云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "kuocai",
+      "name": "括彩云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "qzyun",
+      "name": "全栈云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "rainyun",
+      "name": "雨云",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "unicloud",
+      "name": "uniCloud",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "aws",
+      "name": "AWS",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "gcore",
+      "name": "Gcore",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "cachefly",
+      "name": "Cachefly",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "ssh",
+      "name": "SSH服务器",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_files_test.go#TestSSHDeploymentWireWritesPermissionsAndReloadOutcome"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "ftp",
+      "name": "FTP服务器",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_files_test.go#TestFTPDeploymentWireTemporaryUploadRenameAndLostReceipt"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "s3storage",
+      "name": "S3存储",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "local",
+      "name": "复制到本机",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/provider_test.go#TestLocalDeploymentConfinementAndPFX"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "deploy",
+      "id": "samwaf",
+      "name": "SamWaf 证书夹",
+      "operations": [
+        {
+          "id": "validate",
+          "name": "校验配置"
+        },
+        {
+          "id": "deploy",
+          "name": "部署证书",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/providers/deploy/protocol_test.go#TestDeploymentHTTPProtocolMatrix"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "get_overview",
+      "name": "get_overview",
+      "note": "工具作用域 dns:read",
+      "operations": [
+        {
+          "id": "stat",
+          "name": "stat"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "list_provider_types",
+      "name": "list_provider_types",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "query",
+          "name": "query",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_test.go#TestMCPOrderDefaultsAndActions"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "operation_log_query",
+      "name": "operation_log_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "list",
+          "name": "list"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "dns_account_query",
+      "name": "dns_account_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "get",
+          "name": "get"
+        },
+        {
+          "id": "list",
+          "name": "list"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "dns_account_manage",
+      "name": "dns_account_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add"
+        },
+        {
+          "id": "del",
+          "name": "del"
+        },
+        {
+          "id": "edit",
+          "name": "edit",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPAccountEditsAndLegacyListFilters"
+          }
+        },
+        {
+          "id": "verify",
+          "name": "verify"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "domain_query",
+      "name": "domain_query",
+      "note": "工具作用域 dns:read",
+      "operations": [
+        {
+          "id": "aliases",
+          "name": "aliases"
+        },
+        {
+          "id": "categories",
+          "name": "categories"
+        },
+        {
+          "id": "get",
+          "name": "get"
+        },
+        {
+          "id": "info",
+          "name": "info",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPAccountEditsAndLegacyListFilters"
+          }
+        },
+        {
+          "id": "list",
+          "name": "list"
+        },
+        {
+          "id": "quickinfo",
+          "name": "quickinfo"
+        },
+        {
+          "id": "remote_list",
+          "name": "remote_list"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "domain_manage",
+      "name": "domain_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPGlobalQuotaAndDomainCreation"
+          }
+        },
+        {
+          "id": "alias_add",
+          "name": "alias_add"
+        },
+        {
+          "id": "alias_delete",
+          "name": "alias_delete"
+        },
+        {
+          "id": "batch_add",
+          "name": "batch_add"
+        },
+        {
+          "id": "batch_del",
+          "name": "batch_del"
+        },
+        {
+          "id": "batch_remark",
+          "name": "batch_remark",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_test.go#TestMCPToolAccessAndDispatch"
+          }
+        },
+        {
+          "id": "batch_set_notice",
+          "name": "batch_set_notice",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPGlobalQuotaAndDomainCreation"
+          }
+        },
+        {
+          "id": "del",
+          "name": "del"
+        },
+        {
+          "id": "edit",
+          "name": "edit",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPAccountEditsAndLegacyListFilters"
+          }
+        },
+        {
+          "id": "refresh_expire",
+          "name": "refresh_expire"
+        },
+        {
+          "id": "set_category",
+          "name": "set_category"
+        },
+        {
+          "id": "update_date",
+          "name": "update_date"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "domain_category_manage",
+      "name": "domain_category_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add"
+        },
+        {
+          "id": "del",
+          "name": "del"
+        },
+        {
+          "id": "edit",
+          "name": "edit"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "record_query",
+      "name": "record_query",
+      "note": "工具作用域 dns:read",
+      "operations": [
+        {
+          "id": "check",
+          "name": "check"
+        },
+        {
+          "id": "get",
+          "name": "get"
+        },
+        {
+          "id": "groups",
+          "name": "groups"
+        },
+        {
+          "id": "list",
+          "name": "list",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_test.go#TestMCPToolAccessAndDispatch"
+          }
+        },
+        {
+          "id": "log",
+          "name": "log"
+        },
+        {
+          "id": "subdomain",
+          "name": "subdomain"
+        },
+        {
+          "id": "weight_list",
+          "name": "weight_list",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_protocol_test.go#TestMCPWeightsValidationAndPartialFailure"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "record_manage",
+      "name": "record_manage",
+      "note": "工具作用域 dns:write",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_test.go#TestMCPToolAccessAndDispatch"
+          }
+        },
+        {
+          "id": "batch",
+          "name": "batch"
+        },
+        {
+          "id": "batch_add",
+          "name": "batch_add"
+        },
+        {
+          "id": "batch_edit",
+          "name": "batch_edit"
+        },
+        {
+          "id": "delete",
+          "name": "delete"
+        },
+        {
+          "id": "edit_by_name",
+          "name": "edit_by_name"
+        },
+        {
+          "id": "set_group",
+          "name": "set_group"
+        },
+        {
+          "id": "set_remark",
+          "name": "set_remark"
+        },
+        {
+          "id": "set_status",
+          "name": "set_status"
+        },
+        {
+          "id": "update",
+          "name": "update"
+        },
+        {
+          "id": "weight_status",
+          "name": "weight_status"
+        },
+        {
+          "id": "weight_update",
+          "name": "weight_update",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_protocol_test.go#TestMCPWeightsValidationAndPartialFailure"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cf_hostname_query",
+      "name": "cf_hostname_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "dcv_uuid",
+          "name": "dcv_uuid"
+        },
+        {
+          "id": "fallback_get",
+          "name": "fallback_get"
+        },
+        {
+          "id": "list",
+          "name": "list"
+        },
+        {
+          "id": "txt_targets",
+          "name": "txt_targets"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cf_hostname_manage",
+      "name": "cf_hostname_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add"
+        },
+        {
+          "id": "batch_add",
+          "name": "batch_add",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_protocol_test.go#TestMCPCloudflareHostnameBatchArguments"
+          }
+        },
+        {
+          "id": "batch_delete",
+          "name": "batch_delete"
+        },
+        {
+          "id": "batch_update",
+          "name": "batch_update",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_protocol_test.go#TestMCPCloudflareHostnameBatchArguments"
+          }
+        },
+        {
+          "id": "delete",
+          "name": "delete"
+        },
+        {
+          "id": "fallback_delete",
+          "name": "fallback_delete"
+        },
+        {
+          "id": "fallback_set",
+          "name": "fallback_set"
+        },
+        {
+          "id": "refresh",
+          "name": "refresh"
+        },
+        {
+          "id": "update",
+          "name": "update"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cf_tunnel_query",
+      "name": "cf_tunnel_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "cidr_routes",
+          "name": "cidr_routes"
+        },
+        {
+          "id": "hostname_routes",
+          "name": "hostname_routes"
+        },
+        {
+          "id": "list",
+          "name": "list"
+        },
+        {
+          "id": "public_hostnames",
+          "name": "public_hostnames"
+        },
+        {
+          "id": "token",
+          "name": "token"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cf_tunnel_manage",
+      "name": "cf_tunnel_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add"
+        },
+        {
+          "id": "cidr_add",
+          "name": "cidr_add"
+        },
+        {
+          "id": "cidr_delete",
+          "name": "cidr_delete"
+        },
+        {
+          "id": "delete",
+          "name": "delete"
+        },
+        {
+          "id": "hostname_route_add",
+          "name": "hostname_route_add"
+        },
+        {
+          "id": "hostname_route_delete",
+          "name": "hostname_route_delete"
+        },
+        {
+          "id": "public_hostname_delete",
+          "name": "public_hostname_delete",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_protocol_test.go#TestMCPCloudflareIngressPathAndDNSOwnership"
+          }
+        },
+        {
+          "id": "public_hostname_save",
+          "name": "public_hostname_save",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_protocol_test.go#TestMCPCloudflareIngressPathAndDNSOwnership"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cert_account_query",
+      "name": "cert_account_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "deploy_accounts",
+          "name": "deploy_accounts"
+        },
+        {
+          "id": "get",
+          "name": "get"
+        },
+        {
+          "id": "jobs",
+          "name": "jobs"
+        },
+        {
+          "id": "list",
+          "name": "list"
+        },
+        {
+          "id": "show_log",
+          "name": "show_log"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cert_account_manage",
+      "name": "cert_account_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPAccountEditsAndLegacyListFilters"
+          }
+        },
+        {
+          "id": "del",
+          "name": "del"
+        },
+        {
+          "id": "deploy_account_add",
+          "name": "deploy_account_add"
+        },
+        {
+          "id": "deploy_account_del",
+          "name": "deploy_account_del"
+        },
+        {
+          "id": "deploy_account_edit",
+          "name": "deploy_account_edit"
+        },
+        {
+          "id": "deploy_account_test",
+          "name": "deploy_account_test"
+        },
+        {
+          "id": "edit",
+          "name": "edit",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPAccountEditsAndLegacyListFilters"
+          }
+        },
+        {
+          "id": "pause",
+          "name": "pause"
+        },
+        {
+          "id": "resume",
+          "name": "resume"
+        },
+        {
+          "id": "test",
+          "name": "test"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cert_order_query",
+      "name": "cert_order_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "get",
+          "name": "get",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPCertificateExportsReplacementAndProcessLogs"
+          }
+        },
+        {
+          "id": "jobs",
+          "name": "jobs"
+        },
+        {
+          "id": "list",
+          "name": "list",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPAccountEditsAndLegacyListFilters"
+          }
+        },
+        {
+          "id": "show_log",
+          "name": "show_log",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPCertificateExportsReplacementAndProcessLogs"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cert_order_manage",
+      "name": "cert_order_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_test.go#TestMCPOrderDefaultsAndActions"
+          }
+        },
+        {
+          "id": "batch",
+          "name": "batch",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_test.go#TestMCPOrderDefaultsAndActions"
+          }
+        },
+        {
+          "id": "cancel",
+          "name": "cancel"
+        },
+        {
+          "id": "del",
+          "name": "del"
+        },
+        {
+          "id": "edit",
+          "name": "edit",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPCertificateExportsReplacementAndProcessLogs"
+          }
+        },
+        {
+          "id": "execute",
+          "name": "execute"
+        },
+        {
+          "id": "pause",
+          "name": "pause"
+        },
+        {
+          "id": "process",
+          "name": "process"
+        },
+        {
+          "id": "renew",
+          "name": "renew"
+        },
+        {
+          "id": "reset",
+          "name": "reset",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_test.go#TestMCPOrderDefaultsAndActions"
+          }
+        },
+        {
+          "id": "resume",
+          "name": "resume"
+        },
+        {
+          "id": "revoke",
+          "name": "revoke"
+        },
+        {
+          "id": "set_auto",
+          "name": "set_auto",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_test.go#TestMCPOrderDefaultsAndActions"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cert_deploy_query",
+      "name": "cert_deploy_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "deploy_accounts",
+          "name": "deploy_accounts"
+        },
+        {
+          "id": "get",
+          "name": "get"
+        },
+        {
+          "id": "jobs",
+          "name": "jobs"
+        },
+        {
+          "id": "list",
+          "name": "list",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPAccountEditsAndLegacyListFilters"
+          }
+        },
+        {
+          "id": "show_log",
+          "name": "show_log"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cert_deploy_manage",
+      "name": "cert_deploy_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPAccountEditsAndLegacyListFilters"
+          }
+        },
+        {
+          "id": "batch",
+          "name": "batch"
+        },
+        {
+          "id": "del",
+          "name": "del"
+        },
+        {
+          "id": "deploy_account_add",
+          "name": "deploy_account_add"
+        },
+        {
+          "id": "deploy_account_del",
+          "name": "deploy_account_del"
+        },
+        {
+          "id": "deploy_account_edit",
+          "name": "deploy_account_edit"
+        },
+        {
+          "id": "deploy_account_test",
+          "name": "deploy_account_test"
+        },
+        {
+          "id": "edit",
+          "name": "edit",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPAccountEditsAndLegacyListFilters"
+          }
+        },
+        {
+          "id": "execute",
+          "name": "execute"
+        },
+        {
+          "id": "pause",
+          "name": "pause"
+        },
+        {
+          "id": "process",
+          "name": "process"
+        },
+        {
+          "id": "reset",
+          "name": "reset"
+        },
+        {
+          "id": "resume",
+          "name": "resume"
+        },
+        {
+          "id": "set_active",
+          "name": "set_active"
+        },
+        {
+          "id": "test",
+          "name": "test"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cert_cname_query",
+      "name": "cert_cname_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "get",
+          "name": "get"
+        },
+        {
+          "id": "jobs",
+          "name": "jobs"
+        },
+        {
+          "id": "list",
+          "name": "list"
+        },
+        {
+          "id": "show_log",
+          "name": "show_log"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "cert_cname_manage",
+      "name": "cert_cname_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add"
+        },
+        {
+          "id": "check",
+          "name": "check"
+        },
+        {
+          "id": "del",
+          "name": "del"
+        },
+        {
+          "id": "edit",
+          "name": "edit"
+        },
+        {
+          "id": "pause",
+          "name": "pause"
+        },
+        {
+          "id": "resume",
+          "name": "resume"
+        },
+        {
+          "id": "test",
+          "name": "test"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "dmonitor_query",
+      "name": "dmonitor_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "get",
+          "name": "get"
+        },
+        {
+          "id": "info",
+          "name": "info",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPMonitorStatisticsHistoryAndCleanup"
+          }
+        },
+        {
+          "id": "jobs",
+          "name": "jobs"
+        },
+        {
+          "id": "list",
+          "name": "list"
+        },
+        {
+          "id": "logs",
+          "name": "logs",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPMonitorStatisticsHistoryAndCleanup"
+          }
+        },
+        {
+          "id": "overview",
+          "name": "overview",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPMonitorStatisticsHistoryAndCleanup"
+          }
+        },
+        {
+          "id": "show_log",
+          "name": "show_log"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "dmonitor_manage",
+      "name": "dmonitor_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPLegacyTasksAndPartialEdits"
+          }
+        },
+        {
+          "id": "batch",
+          "name": "batch"
+        },
+        {
+          "id": "clean_logs",
+          "name": "clean_logs",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPMonitorStatisticsHistoryAndCleanup"
+          }
+        },
+        {
+          "id": "del",
+          "name": "del"
+        },
+        {
+          "id": "edit",
+          "name": "edit",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPLegacyTasksAndPartialEdits"
+          }
+        },
+        {
+          "id": "execute",
+          "name": "execute"
+        },
+        {
+          "id": "pause",
+          "name": "pause"
+        },
+        {
+          "id": "resume",
+          "name": "resume"
+        },
+        {
+          "id": "set_active",
+          "name": "set_active"
+        },
+        {
+          "id": "test",
+          "name": "test"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "optimizeip_query",
+      "name": "optimizeip_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "api_balance",
+          "name": "api_balance",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPGlobalQuotaAndDomainCreation"
+          }
+        },
+        {
+          "id": "get",
+          "name": "get"
+        },
+        {
+          "id": "jobs",
+          "name": "jobs"
+        },
+        {
+          "id": "list",
+          "name": "list",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPAccountEditsAndLegacyListFilters"
+          }
+        },
+        {
+          "id": "show_log",
+          "name": "show_log"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "optimizeip_manage",
+      "name": "optimizeip_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPLegacyTasksAndPartialEdits"
+          }
+        },
+        {
+          "id": "del",
+          "name": "del"
+        },
+        {
+          "id": "edit",
+          "name": "edit",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPLegacyTasksAndPartialEdits"
+          }
+        },
+        {
+          "id": "execute",
+          "name": "execute"
+        },
+        {
+          "id": "pause",
+          "name": "pause"
+        },
+        {
+          "id": "quota",
+          "name": "quota"
+        },
+        {
+          "id": "resume",
+          "name": "resume"
+        },
+        {
+          "id": "run",
+          "name": "run"
+        },
+        {
+          "id": "set_active",
+          "name": "set_active"
+        },
+        {
+          "id": "test",
+          "name": "test"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "schedule_query",
+      "name": "schedule_query",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "get",
+          "name": "get"
+        },
+        {
+          "id": "jobs",
+          "name": "jobs"
+        },
+        {
+          "id": "list",
+          "name": "list"
+        },
+        {
+          "id": "show_log",
+          "name": "show_log"
+        }
+      ]
+    },
+    {
+      "kind": "mcp",
+      "id": "schedule_manage",
+      "name": "schedule_manage",
+      "note": "工具作用域 admin",
+      "operations": [
+        {
+          "id": "add",
+          "name": "add",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPLegacyTasksAndPartialEdits"
+          }
+        },
+        {
+          "id": "batch",
+          "name": "batch"
+        },
+        {
+          "id": "del",
+          "name": "del"
+        },
+        {
+          "id": "edit",
+          "name": "edit",
+          "mock": {
+            "date": "2026-12-25",
+            "version": "2.3.3",
+            "source": "server/internal/httpapi/mcp_parity_test.go#TestMCPLegacyTasksAndPartialEdits"
+          }
+        },
+        {
+          "id": "execute",
+          "name": "execute"
+        },
+        {
+          "id": "pause",
+          "name": "pause"
+        },
+        {
+          "id": "preview",
+          "name": "preview"
+        },
+        {
+          "id": "resume",
+          "name": "resume"
+        },
+        {
+          "id": "set_active",
+          "name": "set_active"
+        }
+      ]
+    }
+  ]
+}

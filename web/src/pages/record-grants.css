@@ -1,0 +1,19 @@
+.record-grants .grant-select,.grant-body,.grant-fields {display:grid;gap:16px;align-items:start}
+.record-grants .grant-select {grid-template-columns:minmax(0,1fr) minmax(0,2fr);margin-bottom:16px}
+.grant-body {grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)}
+.grant-body .card,.record-grants .field {min-width:0;margin-bottom:0}
+.grant-fields {grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.grant-fields>button {margin-top:26px}
+.grant-rule {min-width:0;border:1px solid var(--border);border-radius:10px;margin:16px 0 0;padding:16px}
+.grant-rule legend {padding:0 6px;font-weight:600}
+.grant-rule summary {cursor:pointer;color:var(--accent);margin:10px 0}
+.grant-choices {display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.grant-choices .check-field {margin:0}
+.grant-choices strong {width:100%}
+.grant-review {overflow-wrap:anywhere}
+.grant-review .actions {flex-wrap:wrap;margin-top:12px}
+.grant-review h2 {display:flex;align-items:center;gap:6px}
+.grant-summary {border-top:1px solid var(--border);padding:12px 0}
+.grant-warning {color:var(--amber)}
+@media(max-width:1080px){.grant-body{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.record-grants .grant-select,.grant-fields{grid-template-columns:minmax(0,1fr)}.grant-fields>button{margin-top:0}.grant-rule{padding:12px}.grant-body .card-header{flex-wrap:wrap;gap:10px}}

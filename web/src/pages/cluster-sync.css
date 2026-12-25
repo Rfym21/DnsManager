@@ -1,0 +1,9 @@
+.cluster-sync .cluster-steps{padding-inline-start:1.4em;line-height:2}
+.cluster-sync .card-header h2,.cluster-sync td{overflow-wrap:anywhere}
+.cluster-sync .card-header{flex-wrap:wrap}
+.cluster-sync .cluster-actions{margin-block:20px 12px}
+.cluster-sync .cluster-note{font-size:13px;margin-top:12px}
+.cluster-sync .table-scroll td{max-width:280px;min-width:112px;vertical-align:top}
+.cluster-sync .table-scroll td:last-child{min-width:185px;text-align:left}
+.cluster-sync .card p[role="alert"]{color:var(--red)}
+@media(max-width:767px){.cluster-sync .definition{grid-template-columns:minmax(0,1fr);gap:3px}.cluster-sync .definition dd{margin-bottom:8px}.cluster-sync .toolbar select{min-width:0}}

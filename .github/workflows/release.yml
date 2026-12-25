@@ -66,7 +66,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - name: Check release policy offline
-        run: node --test ../.github/scripts/release.test.cjs
+        run: node --test ../.github/scripts/*.test.cjs
 
       - name: Install dependencies
         run: npm ci
@@ -146,6 +146,7 @@ jobs:
           set -euo pipefail
           go vet ./...
           go run ./cmd/contracts --check
+          go run ./cmd/platform-evidence --check
           go test -race -p 1 ./... -count=1 -timeout 10m
 
       - name: Prepare isolated database fixtures
@@ -238,16 +239,7 @@ jobs:
           (cd server && go build -trimpath -buildvcs=false \
             -ldflags="-s -w -X main.version=$BUILD_VERSION" \
             -o "../build/$package/$binary" ./cmd/dnsmgr)
-          cp VERSION README.md UPSTREAM_COMMIT "build/$package/"
-          cp server/.env.example "build/$package/config.env.example"
-          for notice in LICENSE NOTICE THIRD-PARTY-LICENSES.md; do
-            if [[ -f "$notice" ]]; then cp "$notice" "build/$package/"; fi
-          done
-          if [[ "$GOOS" == windows ]]; then
-            (cd build && zip -r "../dist/$package.zip" "$package")
-          else
-            tar -C build -czf "dist/$package.tar.gz" "$package"
-          fi
+          bash .github/scripts/package.sh "$package" "$GOOS"
 
       - name: Upload release archive
         uses: actions/upload-artifact@v4
@@ -290,6 +282,9 @@ jobs:
             tar -xzf "build/docker-archives/$package.tar.gz" \
               -C "build/docker-context/$arch" --strip-components=1
             test -s "build/docker-context/$arch/dnsmgr"
+            for file in NOTICE THIRD-PARTY-LICENSES.md; do
+              cmp "$file" "build/docker-context/$arch/$file"
+            done
           done
 
       - name: Set up QEMU
@@ -411,7 +406,7 @@ jobs:
 
             Download the archive for your OS (Linux, macOS or Windows) and architecture (amd64 or arm64).
             The executable includes the frontend. Configure a MySQL, PostgreSQL or SQLite DSN and run `dnsmgr run` to migrate the schema and start API and Worker together. Separate `serve` and `worker` commands remain available.
-            Each archive includes VERSION, README.md, config.env.example and UPSTREAM_COMMIT, plus license notices if present.
+            Each archive includes VERSION, README.md, config.env.example, UPSTREAM_COMMIT, NOTICE and THIRD-PARTY-LICENSES.md. See NOTICE for the pending project distribution terms.
             Verify downloads using `sha256sum --ignore-missing -c checksums.txt`.
 
       - name: Promote the verified multi-platform image

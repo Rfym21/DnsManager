@@ -32,7 +32,7 @@ type legacyDNSFixture struct {
 }
 
 func (p *legacyDNSFixture) Descriptor() dns.Descriptor {
-	return dns.Descriptor{ID: "fixture", Name: "fixture", Capabilities: dns.Capabilities{Status: true, Remark: 1, Groups: true, ClientPagination: p.clientPage}}
+	return dns.Descriptor{ID: "cloudflare", Name: "fixture", Capabilities: dns.Capabilities{Status: true, Remark: 1, Groups: true, ClientPagination: p.clientPage}}
 }
 func (p *legacyDNSFixture) Lines(context.Context) ([]dns.Line, error) {
 	return []dns.Line{{ID: "default", Name: "默认", Parent: ""}}, nil

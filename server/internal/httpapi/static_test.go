@@ -27,7 +27,8 @@ func TestEmbeddedFrontendRoutesWithoutDiskAssets(t *testing.T) {
 	if !bytes.Contains(index, []byte(`id="root"`)) {
 		t.Fatal("embedded frontend must contain the real React entry point")
 	}
-	for _, route := range []string{"/", "/index.html", "/login", "/domain-login?token=fixture", "/domains/fixture", "/objects/certificates", "/jobs/fixture", "/settings/"} {
+	for _, route := range []string{"/", "/index.html", "/login", "/domain-login?token=fixture", "/domains/fixture", "/objects/certificates", "/jobs/fixture", "/settings/",
+		"/platform-evidence", "/domain-assets", "/dns-plans?plan_id=fixture", "/snapshots?domainId=fixture", "/topology?domainId=fixture", "/ddns", "/cluster-sync", "/certificate-checks?deployment_id=fixture", "/certificate-workflows", "/record-grants", "/identity-sources", "/passkeys"} {
 		t.Run(route, func(t *testing.T) {
 			w := httptest.NewRecorder()
 			a.Router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, route, nil))
@@ -122,7 +123,7 @@ func TestEmbeddedFrontendAssets(t *testing.T) {
 
 func TestEmbeddedFrontendRejectsMissingAssetsAndInvalidPaths(t *testing.T) {
 	a := New(nil, config.Config{})
-	for _, route := range []string{"/assets", "/assets/", "/assets/missing.js", "/assets/missing", "/missing.css", "/favicon.ico", "/../index.html", "/assets/%2e%2e/index.html", "/assets%5cindex.js", "/assets//index.js"} {
+	for _, route := range []string{"/assets", "/assets/", "/assets/missing.js", "/assets/missing", "/missing.css", "/favicon.ico", "/../index.html", "/assets/%2e%2e/index.html", "/assets%5cindex.js", "/assets//index.js", "/ddns/update/", "/ddns/update/missing?token=fixture"} {
 		t.Run(route, func(t *testing.T) {
 			w := httptest.NewRecorder()
 			a.Router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, route, nil))

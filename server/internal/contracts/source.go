@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -74,8 +75,15 @@ func sources(root string, r *registry) (map[string]handlerSource, error) {
 				}
 				if selector.Sel.Name == "decode" && len(call.Args) == 3 {
 					if pointer, ok := call.Args[2].(*ast.UnaryExpr); ok {
-						if id, ok := pointer.X.(*ast.Ident); ok && variables[id.Name] != nil {
-							source.Request, parseErr = expressionSchema(variables[id.Name], r, declarations, map[string]bool{})
+						var typ ast.Expr
+						switch x := pointer.X.(type) {
+						case *ast.Ident:
+							typ = variables[x.Name]
+						case *ast.CompositeLit:
+							typ = x.Type
+						}
+						if typ != nil {
+							source.Request, parseErr = expressionSchema(typ, r, declarations, map[string]bool{})
 						}
 					}
 				}
@@ -88,7 +96,7 @@ func sources(root string, r *registry) (map[string]handlerSource, error) {
 						}
 					}
 				}
-				if selector.Sel.Name == "fail" && len(call.Args) == 5 {
+				if (selector.Sel.Name == "fail" || selector.Sel.Name == "rejectBatch") && len(call.Args) == 5 {
 					status, code := "", ""
 					if value, ok := call.Args[2].(*ast.BasicLit); ok {
 						status = value.Value
@@ -145,6 +153,9 @@ func expressionSchema(expr ast.Expr, r *registry, declarations map[string]ast.Ex
 			return nil, fmt.Errorf("unsupported selector")
 		}
 		name := packageName.Name + "." + t.Sel.Name
+		if target, ok := r.inputs[name]; ok {
+			return ref(target), nil
+		}
 		mapping := map[string]string{"dns.Record": "DNSRecord", "json.RawMessage": "JSONValue", "time.Time": "DateTime"}
 		if target, ok := mapping[name]; ok {
 			return ref(target), nil
@@ -181,7 +192,23 @@ func expressionSchema(expr ast.Expr, r *registry, declarations map[string]ast.Ex
 			if err != nil {
 				return nil, err
 			}
+			if name == "" {
+				// encoding/json flattens fields from embedded structs, including
+				// the verification and challenge inputs shared by WebAuthn.
+				if reference, ok := value["$ref"].(string); ok {
+					value = r.Schemas[strings.TrimPrefix(reference, "#/components/schemas/")]
+				}
+				embedded, ok := value["properties"].(map[string]Schema)
+				if !ok {
+					return nil, fmt.Errorf("unsupported embedded request type %T", field.Type)
+				}
+				maps.Copy(properties, embedded)
+				continue
+			}
 			properties[name] = value
+		}
+		if len(properties) == 0 {
+			return Schema{"const": map[string]any{}}, nil
 		}
 		// Fields without a validation requirement can be omitted: decode fills Go
 		// zero values. Explicit handler requirements are applied by Document.

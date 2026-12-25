@@ -2,18 +2,31 @@ package deploy
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 )
 
-// Implemented is the common capability source for the factory and catalog.
-func Implemented(kind string) bool {
-	switch kind {
-	case "samwaf", "local", "ssh", "ftp", "btpanel", "mwpanel", "ratpanel", "acepanel", "nginxproxymanager", "xp", "lucky", "safeline", "opanel", "proxmox", "directadmin", "uusec", "gcore", "cachefly", "axisnow", "rainyun", "baishan", "kuocai", "cdnfly", "lecdn", "goedge", "doge", "cloudpanel", "amh", "kangle", "kangleadmin", "upyun", "synology", "btwaf", "qiniu", "ucloud", "s3storage", "aws", "btwin", "west", "ksyun", "k8s", "huawei", "baidu", "ctyun", "huoshan", "tencent", "unicloud", "fnos", "qzyun", "wangsu", "aliyun":
-		return true
-	}
-	return false
+var implementedKinds = map[string]bool{
+	"acepanel": true, "aliyun": true, "amh": true, "aws": true, "axisnow": true,
+	"baidu": true, "baishan": true, "btpanel": true, "btwaf": true, "btwin": true,
+	"cachefly": true, "cdnfly": true, "cloudpanel": true, "ctyun": true, "directadmin": true,
+	"doge": true, "fnos": true, "ftp": true, "gcore": true, "goedge": true,
+	"huawei": true, "huoshan": true, "k8s": true, "kangle": true, "kangleadmin": true,
+	"ksyun": true, "kuocai": true, "lecdn": true, "local": true, "lucky": true,
+	"mwpanel": true, "nginxproxymanager": true, "opanel": true, "proxmox": true, "qiniu": true,
+	"qzyun": true, "rainyun": true, "ratpanel": true, "s3storage": true, "safeline": true,
+	"samwaf": true, "ssh": true, "synology": true, "tencent": true, "ucloud": true,
+	"unicloud": true, "upyun": true, "uusec": true, "wangsu": true, "west": true,
+	"xp": true,
 }
+
+// ImplementedKinds returns the supported factory IDs for offline catalog checks.
+func ImplementedKinds() []string { return slices.Sorted(maps.Keys(implementedKinds)) }
+
+// Implemented is the common capability source for the factory and catalog.
+func Implemented(kind string) bool { return implementedKinds[kind] }
 
 func New(kind string, cfg map[string]string, opts Options) (Provider, error) {
 	if base := map[string]string{"gcore": "https://api.gcore.com", "cachefly": "https://api.cachefly.com/api/2.5", "axisnow": "https://api.axisnow.io", "rainyun": "https://api.v2.rainyun.com", "baishan": "https://cdn.api.baishan.com", "kuocai": "https://www.kuocaicdn.com", "doge": "https://api.dogecloud.com"}[kind]; base != "" && cfg["url"] == "" {

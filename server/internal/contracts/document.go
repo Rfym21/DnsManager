@@ -3,7 +3,7 @@
 package contracts
 
 import (
-	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -45,6 +45,10 @@ func Document(root string) (map[string]any, error) {
 			origin = "writeRecord"
 		case "createObject", "updateObject":
 			origin = "writeObject"
+		case "publishCertificateWorkflow", "disableCertificateWorkflow":
+			origin = "changeWorkflowVersion"
+		case "pauseCertificateWorkflow", "resumeCertificateWorkflow", "cancelCertificateWorkflow":
+			origin = "changeWorkflowRun"
 		}
 		if spec.Status == "" {
 			spec.Status = "200"
@@ -65,20 +69,8 @@ func Document(root string) (map[string]any, error) {
 			r.Schemas[name] = request
 			request = ref(name)
 		}
-		params := parameters(route, origin, source)
-		security := []map[string][]string{}
-		if !spec.Public {
-			security = append(security, map[string][]string{"sessionCookie": {}}, map[string][]string{"bearerToken": {}})
-			if spec.Authority == "mcp" {
-				security = security[1:]
-			}
-			if spec.Authority == "personal" {
-				security = security[:1]
-			}
-		}
-		if spec.Authority == "legacy" {
-			security = []map[string][]string{{"legacyDigest": {}}}
-		}
+		params := parameters(route, origin, source, spec)
+		security := securityRequirements(spec)
 		responses := map[string]any{spec.Status: map[string]any{"description": spec.Summary + "成功", "content": map[string]any{spec.ResponseType: map[string]any{"schema": spec.Response}}}}
 		if route.Handler == "mcp" {
 			responses["202"] = map[string]any{"description": "已接收通知"}
@@ -90,9 +82,21 @@ func Document(root string) (map[string]any, error) {
 			responses[spec.Status] = map[string]any{"description": "单次票据兑换完成，设置会话 Cookie 并跳转 /domains。", "headers": map[string]any{"Location": map[string]any{"schema": scalar("string")}}}
 		}
 		errorsByStatus := map[string][]string{}
-		if strings.HasPrefix(route.Path, "/api/v1") || route.Handler == "qqWebhook" {
+		switch {
+		case route.Handler == "finishOIDC":
+			responses[spec.Status] = map[string]any{"description": "成功时建立会话并跳转到首页，失败时返回登录页。", "headers": map[string]any{"Location": map[string]any{"schema": enumeration("/", "/login?federation=failed")}}}
+		case route.Handler == "ddnsUpdate":
+			for _, status := range []string{"400", "403", "409", "429", "502", "503"} {
+				responses[status] = map[string]any{"description": "设备更新失败。", "content": map[string]any{"text/plain": map[string]any{"schema": enumeration("KO")}}}
+			}
+		case strings.HasPrefix(route.Path, "/api/v1"), route.Handler == "qqWebhook":
+			featureErrors(errorsByStatus, origin, source)
 			mergeErrors(errorsByStatus, source[origin].Errors)
-			mergeErrors(errorsByStatus, map[string][]string{"500": {"internal_error"}, "404": {"not_found"}, "409": {"conflict"}})
+			if !spec.Public || !strings.HasPrefix(route.Path, "/api/v1/auth/login/") {
+				mergeErrors(errorsByStatus, map[string][]string{"500": {"internal_error"}, "404": {"not_found"}, "409": {"conflict"}})
+			} else if route.Handler != "passkeyStatus" {
+				mergeErrors(errorsByStatus, map[string][]string{"500": {"internal_error"}})
+			}
 			if request != nil {
 				mergeErrors(errorsByStatus, map[string][]string{"400": {"invalid_json", "validation_failed"}})
 			}
@@ -109,7 +113,16 @@ func Document(root string) (map[string]any, error) {
 			for status, codes := range errorsByStatus {
 				sort.Strings(codes)
 				codes = unique(codes)
-				responses[status] = map[string]any{"description": "可能的错误码: " + strings.Join(codes, ", ") + "。500 audit_failed_after_write 表示外部写入可能已经发生；先只读核对，勿直接重复写入。", "content": map[string]any{"application/json": map[string]any{"schema": ref("Error")}}, "x-error-codes": codes}
+				description := "可能返回 " + strings.Join(codes, ", ") + "。"
+				if slices.Contains(codes, "audit_failed_after_write") {
+					description += "外部写入可能已经发生，请先只读核对，勿直接重复写入。"
+				}
+				body := ref("Error")
+				if slices.Contains(codes, "batch_risk_confirmation_required") {
+					body = Schema{"oneOf": []Schema{body, ref("BatchRiskChallenge")}}
+					description += "请先复核 batch_risk 中的影响范围，再按原请求提交 risk_confirmation。"
+				}
+				responses[status] = map[string]any{"description": description, "content": map[string]any{"application/json": map[string]any{"schema": body}}, "x-error-codes": codes}
 			}
 			if route.Handler == "objectAction" {
 				responses["200"] = map[string]any{"description": "pause/resume/reset 返回 ResourceObject；preview 返回后续5次执行时刻；QQ bind 返回回调URL和绑定有效期。", "content": map[string]any{"application/json": map[string]any{"schema": Schema{"anyOf": []Schema{ref("ResourceObject"), list(ref("DateTime")), object(map[string]Schema{"url": scalar("string"), "until": ref("DateTime")}, "url", "until")}}}}}
@@ -117,9 +130,9 @@ func Document(root string) (map[string]any, error) {
 			if route.Handler == "legacyQQWebhook" {
 				responses["200"] = map[string]any{"description": "op=13返回验证签名JSON；普通事件成功为空响应体。", "content": map[string]any{"application/json": map[string]any{"schema": spec.Response}, "text/plain": map[string]any{"schema": Schema{"type": "string", "const": ""}}}}
 			}
-		} else if strings.HasPrefix(route.Path, "/api/") {
+		case strings.HasPrefix(route.Path, "/api/"):
 			responses["200"].(map[string]any)["description"] = "兼容 PHP：业务错误通常仍返回 HTTP 200、code=-1、msg；查询成功形状见 schema。"
-		} else if route.Handler != "healthLive" && route.Handler != "healthReady" && route.Handler != "qqWebhook" {
+		case route.Handler != "healthLive" && route.Handler != "healthReady":
 			for _, status := range []string{"400", "401", "403", "409", "503"} {
 				responses[status] = map[string]any{"description": "旧回调/定时入口失败时返回文本；详情见该操作说明。", "content": map[string]any{"text/plain": map[string]any{"schema": scalar("string")}}}
 			}
@@ -129,7 +142,7 @@ func Document(root string) (map[string]any, error) {
 		}
 		op := map[string]any{"operationId": operationID(route), "summary": spec.Summary, "description": authorityDescription(spec.Authority) + spec.Description, "tags": []string{tag(route)}, "parameters": params, "security": security, "responses": responses, "x-go-handler": route.Handler, "x-chi-path": route.ChiPath, "x-authorization": spec.Authority}
 		if request != nil {
-			op["requestBody"] = map[string]any{"required": true, "content": map[string]any{spec.BodyType: map[string]any{"schema": request}}}
+			op["requestBody"] = map[string]any{"required": origin != "captureDomainSnapshot", "content": map[string]any{spec.BodyType: map[string]any{"schema": request}}}
 		}
 		if spec.Authority == "legacy" {
 			op["deprecated"] = true
@@ -148,6 +161,7 @@ func Document(root string) (map[string]any, error) {
 		"components": map[string]any{"schemas": r.Schemas, "securitySchemes": map[string]any{
 			"sessionCookie": map[string]any{"type": "apiKey", "in": "cookie", "name": "dnsmgr_session", "description": "HttpOnly 会话；除 GET/HEAD 外需 X-CSRF-Token，并通过同源校验。"},
 			"bearerToken":   map[string]any{"type": "http", "scheme": "bearer", "bearerFormat": "dm_…", "description": "个人 API 凭据，受 dns:read、dns:write、admin scope 和当前用户/域名授权共同限制。"},
+			"deviceToken":   map[string]any{"type": "apiKey", "in": "query", "name": "token", "description": "仅单条记录设备更新可用，禁止将含凭据的 URL 写入日志。"},
 			"legacyDigest":  map[string]any{"type": "http", "scheme": "legacy-md5", "description": "自定义旧认证，不使用 Authorization header；实际凭据在 application/x-www-form-urlencoded 的 uid、timestamp、sign，见 requestBody。MD5(key+timestamp+key)，时间窗 ±300 秒，未绑定 body、无 nonce，仅为旧客户端兼容。", "x-credential-location": "form"},
 		}}, "x-route-count": len(routes),
 	}, nil
@@ -179,6 +193,9 @@ func tag(route Route) string {
 		parts := strings.Split(strings.TrimPrefix(route.Path, "/api/v1/"), "/")
 		return parts[0]
 	}
+	if route.Handler == "ddnsUpdate" {
+		return "ddns"
+	}
 	if strings.HasPrefix(route.Path, "/health") {
 		return "health"
 	}
@@ -186,6 +203,14 @@ func tag(route Route) string {
 }
 func authorityDescription(kind string) string {
 	switch kind {
+	case "admin-session":
+		return "仅完整管理员 Cookie 会话，禁止 Bearer 和独立域名会话。写入需同源和 CSRF 校验。"
+	case "local-admin-session":
+		return "仅本地管理员 Cookie 会话，禁止外部身份、Bearer 和独立域名会话。写入需同源和 CSRF 校验。"
+	case "whole-domain-read":
+		return "仅整域 dns:read 授权，Bearer 需 dns:read 范围，拒绝独立域名会话。Cookie 写入需同源和 CSRF 校验。"
+	case "whole-domain-write":
+		return "源域和目标域都需整域 dns:read，目标域另需整域 dns:write。Bearer 需相应范围，拒绝独立域名会话。Cookie 写入需同源和 CSRF 校验。"
 	case "admin":
 		return "仅管理员；Bearer 还需 admin scope。域名独立会话无权限。Cookie 写入需 CSRF 和同源；写入受资源锁保护。"
 	case "dns-read":
@@ -676,7 +701,7 @@ func specification(route Route, r *registry) (operationSpec, error) {
 		s.Response = Schema{"anyOf": []Schema{ref("OK"), object(map[string]Schema{"plain_token": str, "signature": str}, "plain_token", "signature")}}
 		s.Description = "新渠道专属URL /webhooks/qq/{id}；旧地址仅绑定具有当前库兼容映射的匹配渠道。旧事件成功响应可为空body。"
 	default:
-		return s, fmt.Errorf("missing concrete contract: %s %s (%s)", route.Method, route.Path, route.Handler)
+		return featureSpecification(route)
 	}
 	return s, nil
 }

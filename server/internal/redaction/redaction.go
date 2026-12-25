@@ -4,8 +4,19 @@ package redaction
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 )
+
+// Scrub device URLs even when embedded in an otherwise ordinary text field.
+var ddnsCredential = regexp.MustCompile("ddns_[0-9a-f]{64}")
+
+func scrubDDNS(s string) string {
+	if !strings.Contains(s, "ddns_") {
+		return s
+	}
+	return ddnsCredential.ReplaceAllString(s, "[redacted]")
+}
 
 func Key(key string) bool {
 	k := strings.ToLower(key)
@@ -45,10 +56,12 @@ func Value(value any) any {
 			if Key(key) {
 				out[key] = ""
 			} else {
-				out[key] = item
+				out[key] = scrubDDNS(item)
 			}
 		}
 		return out
+	case string:
+		return scrubDDNS(v)
 	case []any:
 		out := make([]any, len(v))
 		for i, item := range v {

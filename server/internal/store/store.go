@@ -120,12 +120,22 @@ func (s *Store) Decrypt(scope, ciphertext string, target any) error {
 	return json.Unmarshal(b, target)
 }
 
+// Audit records an independent action with sensitive fields redacted.
 func (s *Store) Audit(ctx context.Context, actor, action, kind, resource, domain, requestID string, detail any) error {
+	return s.AuditTx(ctx, nil, actor, action, kind, resource, domain, requestID, detail)
+}
+
+// AuditTx records an action in the same transaction as its business changes.
+func (s *Store) AuditTx(ctx context.Context, tx *database.Tx, actor, action, kind, resource, domain, requestID string, detail any) error {
 	b, err := json.Marshal(detail)
 	if err != nil {
 		return err
 	}
-	_, err = s.DB.ExecContext(ctx, "INSERT INTO audit_events (actor_id,action,resource_type,resource_id,domain_id,request_id,detail,created_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP(6))", actor, action, kind, resource, nullString(domain), requestID, []byte(redaction.JSON(b)))
+	exec := s.DB.ExecContext
+	if tx != nil {
+		exec = tx.ExecContext
+	}
+	_, err = exec(ctx, "INSERT INTO audit_events (actor_id,action,resource_type,resource_id,domain_id,request_id,detail,created_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP(6))", actor, action, kind, resource, nullString(domain), requestID, []byte(redaction.JSON(b)))
 	return err
 }
 

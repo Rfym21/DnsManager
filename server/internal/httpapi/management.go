@@ -230,8 +230,11 @@ func (a *API) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
-	if _, err := a.Store.User(r.Context(), id); err != nil {
+	if u, err := a.Store.User(r.Context(), id); err != nil {
 		a.internal(w, r, err)
+		return
+	} else if u.Federated() {
+		a.fail(w, r, 403, "forbidden", "请在外部身份源管理密码")
 		return
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)

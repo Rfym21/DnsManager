@@ -106,11 +106,11 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hash := u.PasswordHash
-	if err != nil {
+	if err != nil || u.Federated() {
 		hash = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
 	}
 	passwordOK := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) == nil
-	valid := err == nil && u.Enabled && passwordOK
+	valid := err == nil && u.Enabled && !u.Federated() && passwordOK
 	if !valid {
 		a.Store.LoginFailure(r.Context(), key)
 		a.fail(w, r, 401, "invalid_credentials", "用户名或密码不正确")
@@ -192,7 +192,7 @@ func (a *API) logout(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) password(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
-	if p.DomainID != "" || p.Token {
+	if p.DomainID != "" || p.Token || p.User.Federated() {
 		a.fail(w, r, 403, "forbidden", "此会话不能修改密码")
 		return
 	}
@@ -301,6 +301,21 @@ func (a *API) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
+	release, err := a.Store.LockResources(r.Context(), []string{"user-grants:" + id})
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	defer release()
+	u, err := a.Store.User(r.Context(), id)
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	if u.Federated() {
+		a.fail(w, r, 403, "forbidden", "外部账户由身份源管理")
+		return
+	}
 	var req struct {
 		Username string `json:"username"`
 		Role     string `json:"role"`
@@ -344,6 +359,9 @@ func (a *API) updateUser(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		_, err = tx.ExecContext(r.Context(), "DELETE FROM sessions WHERE user_id=?", id)
 	}
+	if err == nil && (!req.Enabled || u.Role != req.Role) {
+		err = store.RevokeGrantCredentials(r.Context(), tx, id, "")
+	}
 	if err == nil {
 		err = tx.Commit()
 	}
@@ -358,9 +376,19 @@ func (a *API) deleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
+	release, err := a.Store.LockResources(r.Context(), []string{"user-grants:" + id})
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	defer release()
 	u, err := a.Store.User(r.Context(), id)
 	if err != nil {
 		a.internal(w, r, err)
+		return
+	}
+	if u.Federated() {
+		a.fail(w, r, 403, "forbidden", "外部账户由身份源管理")
 		return
 	}
 	if u.Role == "admin" {
@@ -402,6 +430,7 @@ func (a *API) grants(w http.ResponseWriter, r *http.Request) {
 			a.internal(w, r, err)
 			return
 		}
+		g.Permissions = store.BaselinePermissions(g.Permissions)
 		list = append(list, g)
 	}
 	send(w, 200, map[string]any{"items": list})
@@ -417,8 +446,19 @@ func (a *API) setGrants(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
-	if _, err := a.Store.User(r.Context(), id); err != nil {
+	release, err := a.Store.LockResources(r.Context(), []string{"user-grants:" + id})
+	if err != nil {
 		a.internal(w, r, err)
+		return
+	}
+	defer release()
+	u, err := a.Store.User(r.Context(), id)
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
+	if u.Federated() {
+		a.fail(w, r, 403, "forbidden", "外部账户由身份源管理")
 		return
 	}
 	for _, grant := range req.Items {
@@ -444,11 +484,19 @@ func (a *API) setGrants(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, grant := range req.Items {
-		b, _ := json.Marshal(grant.Permissions)
+		b, e := store.DomainGrantJSON(r.Context(), tx, id, grant.DomainID, grant.Permissions)
+		if e != nil {
+			a.internal(w, r, e)
+			return
+		}
 		if _, err = tx.ExecContext(r.Context(), "INSERT INTO domain_grants (user_id,domain_id,permissions) VALUES (?,?,?)", id, grant.DomainID, b); err != nil {
 			a.internal(w, r, err)
 			return
 		}
+	}
+	if err = store.RevokeGrantCredentials(r.Context(), tx, id, ""); err != nil {
+		a.internal(w, r, err)
+		return
 	}
 	if err = tx.Commit(); err != nil {
 		a.internal(w, r, err)
@@ -517,7 +565,19 @@ func (a *API) createToken(w http.ResponseWriter, r *http.Request) {
 	}
 	token := "dm_" + secret
 	scopes, _ := json.Marshal(req.Scopes)
-	_, err = a.Store.DB.ExecContext(r.Context(), "INSERT INTO api_tokens (id,user_id,name,token_hash,scopes,created_at,expires_at) VALUES (?,?,?,?,?,UTC_TIMESTAMP(6),?)", id, p.User.ID, req.Name, cryptobox.Hash(token), scopes, time.Now().UTC().Add(time.Duration(req.Days)*24*time.Hour))
+	expires := time.Now().UTC().Add(time.Duration(req.Days) * 24 * time.Hour)
+	if p.User.Federated() {
+		deadline, release, e := a.externalTokenDeadline(r.Context(), p)
+		if e != nil {
+			a.internal(w, r, e)
+			return
+		}
+		defer release()
+		if deadline.Before(expires) {
+			expires = deadline
+		}
+	}
+	_, err = a.Store.DB.ExecContext(r.Context(), "INSERT INTO api_tokens (id,user_id,name,token_hash,scopes,created_at,expires_at) VALUES (?,?,?,?,?,UTC_TIMESTAMP(6),?)", id, p.User.ID, req.Name, cryptobox.Hash(token), scopes, expires)
 	if err != nil {
 		a.internal(w, r, err)
 		return

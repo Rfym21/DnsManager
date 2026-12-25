@@ -5,7 +5,7 @@ export type OperationResponse<K extends OperationID> = Operations[K]['responses'
 type OperationOptions<K extends ConsoleOperationID> = Omit<RequestInit,'method'|'body'> & {params:Operations[K]['pathParams'];query?:Operations[K]['queryParams']} & ([Operations[K]['body']] extends [never] ? {json?:never} : {json:Operations[K]['body']});
 let csrf='';
 export function setSession(value:Session|null) {csrf=value?.csrf_token??'';}
-export class APIError extends Error {constructor(public status:number,public code:string,message:string,public requestId?:string,public fields?:Record<string,string>){super(message);this.name='APIError';}}
+export class APIError extends Error {constructor(public status:number,public code:string,message:string,public requestId?:string,public fields?:Record<string,string>,public batchRisk?:unknown){super(message);this.name='APIError';}}
 export async function api<T=any>(path:string,options:RequestInit&{json?:unknown}={}):Promise<T>{
  const {json,...init}=options;const headers=new Headers(init.headers);headers.set('Accept','application/json');
  if(json!==undefined)headers.set('Content-Type','application/json');
@@ -13,7 +13,7 @@ export async function api<T=any>(path:string,options:RequestInit&{json?:unknown}
  let response:Response;
  try{response=await fetch('/api/v1'+path,{...init,credentials:'same-origin',headers,body:json!==undefined?JSON.stringify(json):init.body});}catch(error){if(error instanceof DOMException&&error.name==='AbortError')throw error;throw new APIError(0,'offline','无法连接服务，请检查网络后重试');}
  let data:any;try{data=await response.json();}catch{throw new APIError(response.status,'invalid_response','服务返回了无法读取的结果，请核对服务状态');}
- if(!response.ok){if(response.status===401&&!path.startsWith('/auth/login'))window.dispatchEvent(new Event('dnsmgr:unauthorized'));throw new APIError(response.status,data.code??'request_failed',data.message??'操作未完成',data.request_id,data.field_errors);}
+ if(!response.ok){if(response.status===401&&!path.startsWith('/auth/login'))window.dispatchEvent(new Event('dnsmgr:unauthorized'));throw new APIError(response.status,data.code??'request_failed',data.message??'操作未完成',data.request_id,data.field_errors,data.batch_risk);}
  return data as T;
 }
 export function apiOperation<K extends ConsoleOperationID>(operation:K,options:OperationOptions<K>):Promise<OperationResponse<K>>{

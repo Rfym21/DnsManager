@@ -1,0 +1,11 @@
+.ddns-select,.ddns-search {display:grid;align-items:end;gap:12px;margin-bottom:16px}
+.ddns-select {grid-template-columns:minmax(140px,1fr) auto minmax(160px,2fr);margin-bottom:0}
+.ddns-search {grid-template-columns:auto minmax(80px,1fr) auto}
+.ddns-select .field,.ddns-search .field {margin:0;min-width:0}
+.ddns-toolbar {flex-wrap:wrap;overflow-wrap:anywhere}
+.ddns-message {margin-bottom:16px}
+.ddns-copy {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.ddns-copy code {min-width:0;user-select:all;overflow-wrap:anywhere}
+.ddns-copy .btn {flex:none}
+.ddns-example {margin:18px 0}
+@media(max-width:760px){.ddns-select {grid-template-columns:minmax(0,1fr) auto}.ddns-select .field:last-child {grid-column:1 / -1}}

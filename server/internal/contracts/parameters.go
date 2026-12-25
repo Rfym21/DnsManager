@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-func parameters(route Route, origin string, sources map[string]handlerSource) []map[string]any {
+func parameters(route Route, origin string, sources map[string]handlerSource, spec operationSpec) []map[string]any {
 	params := []map[string]any{}
 	for _, match := range regexp.MustCompile(`\{([^}:]+)(?::([^}]+))?\}`).FindAllStringSubmatch(route.ChiPath, -1) {
 		name := match[1]
@@ -16,6 +16,9 @@ func parameters(route Route, origin string, sources map[string]handlerSource) []
 		}
 		if name == "kind" {
 			schema = enumeration(objectKinds...)
+			if strings.HasPrefix(route.Path, "/api/v1/identity-sources/") {
+				schema = enumeration("oidc", "ldap")
+			}
 		}
 		if name == "action" {
 			schema = enumeration("execute", "renew", "revoke", "cancel", "test", "preview", "pause", "resume", "reset", "bind", "quota")
@@ -67,6 +70,38 @@ func parameters(route Route, origin string, sources map[string]handlerSource) []
 	if origin == "legacyCron" {
 		queries["key"] = scalar("string")
 	}
+	required := map[string]bool{}
+	switch origin {
+	case "listDNSPlans", "getDNSPlan", "listDomainSnapshots", "diffDomainSnapshots", "getTopology":
+		queries["page"] = scalar("integer")
+		queries["page_size"] = scalar("integer")
+		switch origin {
+		case "getDNSPlan":
+			queries["kind"] = planKinds()
+		case "diffDomainSnapshots":
+			queries["from"], queries["to"] = scalar("string"), scalar("string")
+			required["from"], required["to"] = true, true
+		case "getTopology":
+			for _, key := range []string{"account_id", "domain_id", "search", "ip", "reverse"} {
+				queries[key] = scalar("string")
+			}
+		}
+	case "listAssetBills", "exportAssetBills":
+		queries["month"] = Schema{"type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"}
+		queries["registrar"], queries["currency"] = scalar("string"), scalar("string")
+	case "finishOIDC":
+		for _, key := range []string{"state", "code", "error", "iss"} {
+			queries[key] = scalar("string")
+		}
+	case "ddnsUpdate":
+		queries["domains"] = described(scalar("string"), "设备绑定的单一完整主机名。")
+		queries["token"] = Schema{"type": "string", "writeOnly": true, "minLength": 69, "maxLength": 69}
+		queries["ip"] = Schema{"type": "string", "format": "ipv4"}
+		queries["ipv6"] = Schema{"type": "string", "format": "ipv6"}
+		queries["verbose"] = scalar("boolean")
+		queries["clear"] = Schema{"type": "boolean", "const": false}
+		required["domains"], required["token"] = true, true
+	}
 	names := []string{}
 	for name := range queries {
 		names = append(names, name)
@@ -79,14 +114,24 @@ func parameters(route Route, origin string, sources map[string]handlerSource) []
 		}
 		if name == "page_size" {
 			schema = Schema{"type": "integer", "minimum": 1, "maximum": 1000, "default": 50}
+			switch origin {
+			case "getTopology", "listDomainSnapshots", "diffDomainSnapshots", "listDNSPlans":
+				schema["default"], schema["maximum"] = 20, 100
+			case "getDNSPlan":
+				schema["maximum"] = 100
+			}
 		}
 		if name == "order" {
 			schema = enumeration("asc", "desc")
 		}
-		params = append(params, map[string]any{"in": "query", "name": name, "required": origin == "legacyQuicklogin", "schema": schema})
+		params = append(params, map[string]any{"in": "query", "name": name, "required": origin == "legacyQuicklogin" || required[name], "schema": schema})
 	}
-	if strings.HasPrefix(route.Path, "/api/v1/") && route.Method != "GET" && route.Method != "HEAD" {
-		params = append(params, map[string]any{"in": "header", "name": "X-CSRF-Token", "required": false, "schema": scalar("string"), "description": "Cookie 会话必须提交 auth 响应中的 csrf_token；Bearer 不需要。"})
+	if !spec.Public && strings.HasPrefix(route.Path, "/api/v1/") && route.Method != "GET" && route.Method != "HEAD" {
+		params = append(params, map[string]any{"in": "header", "name": "X-CSRF-Token", "required": sessionOnly(spec.Authority), "schema": scalar("string"), "description": "Cookie 会话必须提交 auth 响应中的 csrf_token；Bearer 不需要。"})
+	}
+	switch origin {
+	case "beginPasskeyRegistration", "finishPasskeyRegistration", "revokePasskey", "beginPasskeyLogin", "finishPasskeyLogin":
+		params = append(params, map[string]any{"in": "header", "name": "Origin", "required": true, "schema": scalar("string"), "description": "浏览器同源请求，需与站点公开来源完全匹配。"})
 	}
 	if origin == "recordBatch" || origin == "objectAction" {
 		params = append(params, map[string]any{"in": "header", "name": "Idempotency-Key", "required": false, "schema": Schema{"type": "string", "maxLength": 128}, "description": "同用户+同键返回原任务，内容不同拒绝；执行动作支持，pause/resume/reset/bind不创建任务。"})
@@ -107,6 +152,7 @@ func refineRequest(handler string, schema Schema) Schema {
 	if !ok {
 		return schema
 	}
+	refineFeatureRequest(handler, schema, props)
 	if handler == "writeObject" {
 		props["data"] = ref("ObjectConfiguration")
 	}
@@ -173,7 +219,7 @@ func legacyRequest(handler string) Schema {
 	fields := map[string][]string{
 		"legacyDomains":    {"id", "aid", "type", "kw", "offset", "limit", "sort", "order"},
 		"legacyDomainInfo": {"loginurl"}, "legacyCertificate": {"id"},
-		"legacyRecords": {"recordid", "name", "type", "value", "line", "ttl", "mx", "weight", "remark", "status", "keyword", "subdomain", "offset", "limit", "sortName", "sortOrder", "recordinfo", "action", "groupid"},
+		"legacyRecords": {"recordid", "name", "type", "value", "line", "ttl", "mx", "weight", "remark", "status", "keyword", "subdomain", "offset", "limit", "sortName", "sortOrder", "recordinfo", "action", "groupid", "risk_confirmation"},
 	}
 	for _, name := range fields[handler] {
 		props[name] = scalar("string")
@@ -203,7 +249,7 @@ func legacyResponse(handler string, r *registry) Schema {
 		return Schema{"anyOf": []Schema{object(map[string]Schema{"code": integer, "data": domain}, "code", "data"), failed}}
 	case "legacyRecords":
 		record := object(map[string]Schema{"RecordId": str, "Name": str, "Type": str, "Value": Schema{"anyOf": []Schema{str, array(str)}}, "Line": str, "LineName": str, "TTL": integer, "MX": nullable(integer), "Status": enumeration("0", "1"), "Weight": nullable(integer), "Remark": str, "UpdateTime": ref("JSONValue")})
-		return Schema{"anyOf": []Schema{object(map[string]Schema{"total": integer, "rows": array(record)}, "total", "rows"), array(record), failed}}
+		return Schema{"anyOf": []Schema{object(map[string]Schema{"total": integer, "rows": array(record)}, "total", "rows"), array(record), failed, object(map[string]Schema{"code": Schema{"const": -1}, "msg": str, "batch_risk": ref("BatchRisk")}, "code", "msg", "batch_risk")}}
 	case "legacyCertificate":
 		return Schema{"anyOf": []Schema{object(map[string]Schema{"code": integer, "data": object(map[string]Schema{"id": str, "crt": str, "key": str, "pfx": str, "issuetime": str, "expiretime": str, "domains": array(str)}, "id", "crt", "key", "pfx", "issuetime", "expiretime", "domains")}, "code", "data"), failed}}
 	}

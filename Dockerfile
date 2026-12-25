@@ -23,6 +23,9 @@ RUN apk add --no-cache ca-certificates tzdata wget \
     && mkdir -p /data /exports \
     && chown dnsmgr:dnsmgr /data /exports
 COPY --from=backend /out/dnsmgr /usr/local/bin/dnsmgr
+COPY NOTICE /usr/share/doc/dnsmgr/
+COPY THIRD-PARTY-LICENSES.md /usr/share/doc/dnsmgr/
+RUN test -s /usr/share/doc/dnsmgr/NOTICE && test -s /usr/share/doc/dnsmgr/THIRD-PARTY-LICENSES.md
 USER 10001:10001
 ENV LISTEN_ADDR=0.0.0.0:8080 STATE_DIR=/data
 EXPOSE 8080

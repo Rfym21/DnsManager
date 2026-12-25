@@ -61,8 +61,14 @@ func New(s *store.Store, c config.Config) *API {
 		r.Post("/auth/login", a.login)
 		r.Get("/auth/captcha", a.captcha)
 		r.Post("/auth/domain-login", a.domainLogin)
+		for _, install := range loginRoutes {
+			install(a, r)
+		}
 		r.Group(func(r chi.Router) {
 			r.Use(a.authenticate, a.serializeMutation)
+			for _, install := range featureRoutes {
+				install(a, r)
+			}
 			r.Get("/auth/me", a.me)
 			r.Post("/auth/logout", a.logout)
 			r.Post("/auth/password", a.password)
@@ -173,6 +179,9 @@ func New(s *store.Store, c config.Config) *API {
 			r.Delete("/tokens/{id}", a.deleteToken)
 		})
 	})
+	for _, install := range publicRoutes {
+		install(a, a.Router)
+	}
 	a.registerLegacy()
 	a.Router.Post("/webhooks/qq/{id}", a.qqWebhook)
 	a.Router.Post("/mcp", a.mcp)

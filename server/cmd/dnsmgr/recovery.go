@@ -23,6 +23,9 @@ func recoverUser(ctx context.Context, s *store.Store, args []string) error {
 	if err != nil {
 		return errors.New("recovery user not found")
 	}
+	if u.Federated() {
+		return errors.New("external accounts cannot use local recovery")
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err

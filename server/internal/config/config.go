@@ -12,7 +12,7 @@ import (
 
 type Config struct {
 	Listen, DSN, StateDir, MasterKeyFile, PublicURL, SetupToken string
-	SecureCookies                                               bool
+	SecureCookies, PasskeyEnabled                               bool
 	SessionTTL                                                  time.Duration
 	WorkerConcurrency                                           int
 }
@@ -23,6 +23,7 @@ func Load() (Config, error) {
 		StateDir:          get("STATE_DIR", ".state"),
 		PublicURL:         get("PUBLIC_URL", "http://127.0.0.1:8080"),
 		SecureCookies:     strings.HasPrefix(get("PUBLIC_URL", "http://127.0.0.1:8080"), "https://"),
+		PasskeyEnabled:    strings.EqualFold(os.Getenv("PASSKEY_ENABLED"), "true"),
 		SessionTTL:        12 * time.Hour,
 		WorkerConcurrency: 4,
 	}

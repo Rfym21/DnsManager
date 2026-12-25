@@ -214,6 +214,10 @@ func (r *rpcProvider) normalize(d map[string]any, info bool) Record {
 	return row
 }
 func (r *rpcProvider) ListRecords(ctx context.Context, o ListOptions) (RecordPage, error) {
+	return r.listRecords(ctx, o, false)
+}
+
+func (r *rpcProvider) listRecords(ctx context.Context, o ListOptions, strict bool) (RecordPage, error) {
 	o = normalizedOptions(o)
 	p := map[string]any{}
 	action := ""
@@ -302,6 +306,15 @@ func (r *rpcProvider) ListRecords(ctx context.Context, o ListOptions) (RecordPag
 	if r.kind == "aliyun" {
 		raw = arr(obj(out, "DomainRecords"), "Record")
 		total = integer(out, "TotalCount")
+	}
+	if strict {
+		ok := hasPageData(out, "RecordList", obj(out, "RecordCountInfo"), "TotalCount")
+		if r.kind == "aliyun" {
+			ok = hasPageData(obj(out, "DomainRecords"), "Record", out, "TotalCount") && (out["PageNumber"] == nil || integer(out, "PageNumber") == o.Page)
+		}
+		if !ok {
+			return RecordPage{}, responseError(r.kind, 200, false, "incomplete DNS record page")
+		}
 	}
 	for _, d := range raw {
 		rows = append(rows, r.normalize(d, false))

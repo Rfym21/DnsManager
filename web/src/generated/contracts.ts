@@ -9,10 +9,22 @@ export type Schemas = {
   "AliasData": { "alias"?: string; "domain_id"?: string; [key: string]: unknown };
   "AliasDataConfiguration": { "alias"?: string; "domain_id"?: string };
   "AliasDataObject": { "active": boolean; "created_at": string; "data": Schemas["AliasData"]; "domain_id"?: string; "id": string; "kind": "aliases"; "name": string; "owner_id": string; "updated_at": string; "version": number };
+  "AssetItem": { "currency": string; "expires_on": string; "name": string; "observed": Array<Schemas["AssetSource"]>; "owner": string; "registrar": string; "renewal": "manual" | "automatic" | "none"; "sources": Array<Schemas["AssetSource"]>; "version": number };
+  "AssetProfile": { "currency": string; "expires_on": string; "name": string; "owner": string; "registrar": string; "renewal": "manual" | "automatic" | "none"; "version": number };
+  "AssetSource": { "account": string; "active": boolean; "domain_id": string; "expires_on": string; "provider": string; "zone": string };
   "AuditEvent": { "action": string; "actor_id": string; "created_at": Schemas["DateTime"]; "detail": JSONValue; "domain_id": (string | null); "id": number; "request_id": string; "resource_id": string; "resource_type": string };
+  "BatchRisk": { "confirmation": string; "domains": (Array<{ "domain": string; "domain_id": string; "groups": (Array<{ "key": string; "line": string; "name": string; "operation": string; "type": string }> | null); "reasons": (Array<string> | null) }> | null); "expires_at": string };
+  "BatchRiskChallenge": { "batch_risk": Schemas["BatchRisk"]; "code": "batch_risk_confirmation_required"; "message": string; "request_id": string };
+  "BillImport": { "created": number; "items": Array<Schemas["BillItem"]>; "skipped": number; "totals": Array<Schemas["BillTotal"]>; "updated": number };
+  "BillInput": { "currency": string; "due": string; "due_date": string; "name": string; "paid": string; "period_end": string; "period_start": string; "refund": string; "registrar": string; "remind_on": string; "version": number };
+  "BillItem": { "currency": string; "due": string; "due_date": string; "name": string; "net": string; "paid": string; "period_end": string; "period_start": string; "refund": string; "registrar": string; "remind_on": string; "reminded": boolean; "version": number };
+  "BillReport": { "items": Array<Schemas["BillItem"]>; "totals": Array<Schemas["BillTotal"]> };
+  "BillTotal": { "count": number; "currency": string; "due": string; "net": string; "paid": string; "refund": string };
   "CategoryData": { "name"?: string; "remark"?: string; [key: string]: unknown };
   "CategoryDataConfiguration": { "name"?: string; "remark"?: string };
   "CategoryDataObject": { "active": boolean; "created_at": string; "data": Schemas["CategoryData"]; "domain_id"?: string; "id": string; "kind": "categories"; "name": string; "owner_id": string; "updated_at": string; "version": number };
+  "CertificateCheckPolicy": { "addresses"?: Array<string>; "enabled": boolean; "grace_minutes": number; "host": string; "mode": "strict" | "cdn"; "port": number; "sni"?: string; "version": number };
+  "CertificateCheckResult": { "check_id"?: string; "checked_at"?: (string | null); "endpoints"?: (Array<Schemas["TLSEndpoint"]> | null); "expected_chain"?: string; "expected_fingerprint"?: string; "grace_until"?: (string | null); "job_id"?: string; "next_run_at"?: (string | null); "receipt_at"?: (string | null); "receipt_id": string; "status": "disabled" | "waiting" | "queued" | "propagating" | "passed" | "mismatch" | "invalid" | "unreachable" | "stale" | "failed" | "cancelled"; "target_version": number };
   "CertificateData": { "account_id"?: string; "auto_renew"?: boolean; "checkpoint"?: { "account": { "directory": string; "email": string; "key_pem": ""; "metadata"?: ({ [key: string]: JSONValue } | null); "url": "" }; "certificate_url"?: string; "challenges"?: (Array<{ "authorization_url"?: ""; "cleaned": boolean; "domain": string; "name": string; "presented": boolean; "receipt"?: JSONValue; "type": string; "url"?: ""; "validated": boolean; "value": string }> | null); "finalize_url"?: string; "metadata"?: ({ [key: string]: JSONValue } | null); "order_url"?: string; "private_key"?: ""; "provider": string; "stage": string; "version": number }; "domains"?: (Array<string> | null); "fingerprint"?: string; "fullchain"?: string; "issuer"?: string; "key_size"?: number; "key_type"?: string; "not_after"?: string; "not_before"?: string; "preferred_chain"?: string; "private_key"?: ""; "renew_before_days"?: number; "staging"?: boolean; "status"?: string; [key: string]: unknown };
   "CertificateDataConfiguration": { "account_id"?: string; "auto_renew"?: boolean; "domains"?: (Array<string> | null); "fullchain"?: string; "key_size"?: number; "key_type"?: string; "preferred_chain"?: string; "private_key"?: string; "renew_before_days"?: number; "staging"?: boolean };
   "CertificateDataObject": { "active": boolean; "created_at": string; "data": Schemas["CertificateData"]; "domain_id"?: string; "id": string; "kind": "certificates"; "name": string; "owner_id": string; "updated_at": string; "version": number };
@@ -24,12 +36,25 @@ export type Schemas = {
   "CloudflareRoute": { "comment"?: string; "created_at"?: Schemas["DateTime"]; "deleted_at"?: (Schemas["DateTime"] | null); "hostname"?: string; "id"?: string; "network"?: string; "tunnel_id"?: string; "virtual_network_id"?: string; [key: string]: unknown };
   "CloudflareSSL": { "certificate_authority"?: string; "method"?: "txt" | "http" | "email"; "settings"?: Schemas["JSONObject"]; "status"?: string; "type"?: string; "validation_errors"?: Array<Schemas["JSONObject"]>; "validation_records"?: Array<Schemas["JSONObject"]>; "wildcard"?: boolean; [key: string]: unknown };
   "CloudflareTunnel": { "config_src"?: string; "connections"?: Array<Schemas["JSONObject"]>; "created_at"?: Schemas["DateTime"]; "deleted_at"?: (Schemas["DateTime"] | null); "id"?: string; "name"?: string; "remote_config"?: boolean; "status"?: string; [key: string]: unknown };
+  "ClusterCredentials": { "ca_pem"?: string; "token": string };
+  "ClusterDiff": { "current": Array<string>; "desired": Array<string>; "ingress": string; "kind": "create" | "update" | "same" | "conflict" | "waiting" | "review"; "name": string; "reason": string; "type": string; "uid": string };
+  "ClusterPolicy": { "domain_id": string; "endpoint": string; "id": string; "job_id": string; "job_state": string; "last_error": string; "last_scan_at": string; "last_sync_at": string; "last_sync_plan_id": string; "mode": "preview" | "watch" | "enabled" | "paused" | "retired"; "name": string; "namespace": string; "next_run_at": string; "plan_id": string; "scan_id": string; "suffix": string; "version": number; "zone": string };
+  "DDNSIssued": { "item": Schemas["DDNSToken"]; "token": string };
+  "DDNSList": { "enabled": boolean; "items": Array<Schemas["DDNSToken"]>; "supported": boolean };
+  "DDNSToken": { "account_id": string; "created_at": string; "domain_id": string; "expires_at": string; "hostname": string; "id": string; "label": string; "last_used_at"?: (string | null); "provider": string; "record_id": string; "revoked_at"?: (string | null); "type": "A" | "AAAA"; "user_id": string };
   "DNSAlias": { "id": string; "name": string };
   "DNSAnswer": { "name": string; "ttl": number; "type": string; "value": string };
   "DNSCapabilities": { "alias_record": boolean; "aliases": boolean; "client_pagination": boolean; "create_domain": boolean; "groups": boolean; "logs": boolean; "record_types"?: (Array<string> | null); "redirect": boolean; "remark": number; "sort": boolean; "status": boolean; "weight": boolean; "weight_groups": boolean; "zone_ttl"?: boolean };
   "DNSGroup": { "id": string; "name": string };
   "DNSLine": { "id": string; "name": string; "parent"?: string };
   "DNSLog": { "ip"?: string; "message": string; "time": string };
+  "DNSPlan": { "apply_job_id": string; "blocked_reason": string; "can_apply": boolean; "can_reconcile": boolean; "can_retry": boolean; "can_reverse": boolean; "can_update": boolean; "created_at": (Schemas["DateTime"] | ""); "error_message": string; "expires_at": (Schemas["DateTime"] | ""); "id": string; "job_id": string; "job_state": string; "mode": "compare" | "restore" | "reverse" | "cluster"; "parent_id": string; "policy_version": string; "source_domain_id": string; "source_provider": string; "source_snapshot_id": string; "source_time": (Schemas["DateTime"] | ""); "status": "collecting" | "ready" | "claimed" | "expired" | "failed"; "summary": ({ [key: string]: number } | null); "target_domain_id": string; "target_groups": number; "target_provider": string; "target_snapshot_id": string; "target_time": (Schemas["DateTime"] | ""); "version": string; "zone": string };
+  "DNSPlanAccepted": { "job_id": string; "plan_id": string };
+  "DNSPlanApply": { "confirm": true; "confirm_risk"?: boolean; "idempotency_key": string; "keys": Array<string>; "risk_confirmation"?: string; "version": string };
+  "DNSPlanGroup": { "action": "skip" | "create" | "update" | "delete"; "key": string; "kind": "same" | "add" | "conflict" | "target_only" | "unsupported"; "line": string; "name": string; "reasons": (Array<string> | null); "result": "" | "pending" | "unknown" | "success" | "failed" | "partial"; "route": string; "source": (Array<Schemas["DNSRecord"]> | null); "target": (Array<Schemas["DNSRecord"]> | null); "type": string };
+  "DNSPlanList": { "items": Array<Schemas["DNSPlan"]>; "pagination": Schemas["Pagination"] };
+  "DNSPlanPage": { "items": Array<Schemas["DNSPlanGroup"]>; "pagination": Schemas["Pagination"]; "plan": Schemas["DNSPlan"] };
+  "DNSPlanRequest": ({ "mode"?: "compare"; "source_domain_id": string; "target_domain_id": string } | { "mode": "restore"; "source_snapshot_id": string; "target_domain_id": string });
   "DNSProvider": { "capabilities": Schemas["DNSCapabilities"]; "category": string; "fields": (Array<{ "default"?: string; "help"?: string; "label": string; "name": string; "options"?: (Array<{ "label": string; "value": string }> | null); "placeholder"?: string; "required": boolean; "secret": boolean; "type": string; "visible_when"?: ({ [key: string]: string } | null) }> | null); "id": string; "implemented": boolean; "name": string };
   "DNSRecord": { "enabled": boolean; "id"?: string; "line"?: string; "metadata"?: JSONValue; "name": string; "priority"?: (number | null); "proxied": boolean; "remark"?: string; "ttl": number; "type": string; "value": string; "values"?: (Array<string> | null); "version"?: string; "weight"?: (number | null) };
   "DNSRecordWrite": ({ "enabled"?: boolean; "id"?: string; "line"?: string; "metadata"?: JSONValue; "name": string; "priority"?: (number | null); "proxied"?: boolean; "remark"?: string; "ttl"?: number; "type": string; "value": string; "values"?: (Array<string> | null); "version"?: string; "weight"?: (number | null) } | { "enabled"?: boolean; "id"?: string; "line"?: string; "metadata"?: JSONValue; "name": string; "priority"?: (number | null); "proxied"?: boolean; "remark"?: string; "ttl"?: number; "type": string; "value"?: string; "values": (Array<string> | null); "version"?: string; "weight"?: (number | null) });
@@ -42,17 +67,27 @@ export type Schemas = {
   "DeployAccountDataConfiguration": { "config"?: ({ [key: string]: string } | null); "provider"?: string };
   "DeployAccountDataObject": { "active": boolean; "created_at": string; "data": Schemas["DeployAccountData"]; "domain_id"?: string; "id": string; "kind": "deploy_accounts"; "name": string; "owner_id": string; "updated_at": string; "version": number };
   "DeployProvider": { "category": "deploy"; "fields": (Array<{ "default"?: string; "label": string; "name": string; "options"?: (Array<{ "label": string; "value": string }> | null); "required": boolean; "secret": boolean; "type": string; "visible_when"?: (Array<(Array<{ "equals": string; "field": string; "not"?: boolean }> | null)> | null) }> | null); "id": string; "implemented": boolean; "name": string; "target_fields": (Array<{ "default"?: string; "label": string; "name": string; "options"?: (Array<{ "label": string; "value": string }> | null); "required": boolean; "secret": boolean; "type": string; "visible_when"?: (Array<(Array<{ "equals": string; "field": string; "not"?: boolean }> | null)> | null) }> | null) };
+  "DeploymentCheckView": { "active": boolean; "addresses"?: (Array<string> | null); "check_id"?: string; "checked_at"?: (string | null); "deployment_id": string; "enabled": boolean; "endpoints"?: (Array<Schemas["TLSEndpoint"]> | null); "expected_chain"?: string; "expected_fingerprint"?: string; "grace_minutes": number; "grace_until"?: (string | null); "history"?: (Array<Schemas["CertificateCheckResult"]> | null); "host": string; "job_id"?: string; "mode": "strict" | "cdn"; "next_run_at"?: (string | null); "port": number; "receipt_at"?: (string | null); "receipt_id": string; "receipt_status": "confirmed" | "legacy" | "missing" | "outdated" | "pending"; "sni"?: string; "status": "disabled" | "waiting" | "queued" | "propagating" | "passed" | "mismatch" | "invalid" | "unreachable" | "stale" | "failed" | "cancelled"; "target_version": number; "version": number };
   "DeploymentData": { "account_id"?: string; "auto_deploy"?: boolean; "certificate_id"?: string; "deployed_fingerprint"?: string; "info"?: ({ [key: string]: JSONValue } | null); "last_run"?: string; "retry_policy"?: Schemas["DeploymentRetryPolicy"]; "target"?: ({ [key: string]: string } | null); "window"?: Schemas["DeploymentWindow"]; [key: string]: unknown };
   "DeploymentDataConfiguration": { "account_id"?: string; "auto_deploy"?: boolean; "certificate_id"?: string; "retry_policy"?: Schemas["DeploymentRetryPolicy"]; "target"?: ({ [key: string]: string } | null); "window"?: Schemas["DeploymentWindow"] };
   "DeploymentDataObject": { "active": boolean; "created_at": string; "data": Schemas["DeploymentData"]; "domain_id"?: string; "id": string; "kind": "deployments"; "name": string; "owner_id": string; "updated_at": string; "version": number };
   "DeploymentRetryPolicy": { "delay_seconds": number; "max_attempts": number };
   "DeploymentSecuritySettings": { "allow_trusted_hooks"?: boolean; "allowed_directories"?: Array<string>; "hook_timeout_seconds"?: number; "remote_allowed_directories"?: Array<string>; [key: string]: unknown };
   "DeploymentWindow": { "enabled": boolean; "end": string; "start": string; "timezone": string; "weekdays": (Array<number> | null) };
-  "Domain": { "account_id": string; "ascii_name": string; "category": string; "created_at": string; "expires_at"?: (string | null); "expiry_notice_enabled": boolean; "hidden": boolean; "id": string; "name": string; "permissions"?: (Array<string> | null); "provider": string; "provider_domain_id": string; "quicklogin_enabled": boolean; "registered_at"?: (string | null); "remark": string };
+  "DirectoryLogin": { "captcha_answer"?: string; "captcha_token"?: string; "password": string; "username": string };
+  "Domain": { "account_id": string; "ascii_name": string; "category": string; "created_at": string; "expires_at"?: (string | null); "expiry_notice_enabled": boolean; "hidden": boolean; "id": string; "name": string; "permissions"?: Array<"dns:read" | "dns:write" | "dns:restricted">; "provider": string; "provider_domain_id": string; "quicklogin_enabled": boolean; "registered_at"?: (string | null); "remark": string };
   "DomainDates": { "checked_at": (Schemas["DateTime"] | null); "expires_at": (Schemas["DateTime"] | null); "expiry_notice_enabled": boolean; "notice_at": (Schemas["DateTime"] | null); "registered_at": (Schemas["DateTime"] | null) };
   "DomainUser": { "enabled": boolean; "id": string; "role": "domain"; "username": string };
   "Error": { "code": string; "message": string; "request_id": string };
+  "FederationMethods": { "captcha": boolean; "ldap": boolean; "oidc": boolean };
   "Grant": { "domain_id": string; "permissions": (Array<string> | null) };
+  "GroupMapping": { "domain_id": string; "group": string; "write": boolean };
+  "HistorySnapshot": { "completed_at": (Schemas["DateTime"] | ""); "created_at": string; "generation": number; "id": string; "page_count": number; "record_count": number; "size_bytes": number; "source": string; "status": "collecting" | "complete" | "incomplete" };
+  "IdentityBinding": { "id": string; "username": string; "valid_until": string };
+  "IdentityBindingInput": { "subject": string; "username": string; "version": number };
+  "IdentitySourceInput": { "account": string; "base_dn"?: string; "ca_pem"?: string; "directory"?: "" | "openldap" | "ad"; "enabled": boolean; "endpoint": string; "mappings": Array<Schemas["GroupMapping"]>; "secret"?: string; "version": number };
+  "IdentitySourceList": { "callback": string; "items": Array<Schemas["IdentitySourceView"]> };
+  "IdentitySourceView": { "account": string; "base_dn"?: string; "bindings": (Array<Schemas["IdentityBinding"]> | null); "ca_pem"?: string; "directory"?: string; "enabled": boolean; "endpoint": string; "kind": "oidc" | "ldap"; "mappings": (Array<Schemas["GroupMapping"]> | null); "version": number };
   "ImportItem": { "enabled": boolean; "id"?: string; "line"?: string; "line_fallback": boolean; "line_name": string; "metadata"?: JSONValue; "name": string; "priority"?: (number | null); "proxied": boolean; "remark"?: string; "source_row": number; "ttl": number; "type": string; "valid": boolean; "value": string; "values"?: (Array<string> | null); "version"?: string; "weight"?: (number | null) };
   "ImportNotice": { "code": string; "message": string; "row": number };
   "ImportPreview": { "issues": Array<Schemas["ImportNotice"]>; "items": Array<Schemas["ImportItem"]>; "source": Schemas["ImportSource"]; "warnings": Array<Schemas["ImportNotice"]> };
@@ -68,6 +103,7 @@ export type Schemas = {
   "Job": { "attempt": number; "cancel_requested": boolean; "completed": number; "created_at": string; "domain_id"?: string; "error_code"?: string; "error_message"?: string; "id": string; "kind": string; "max_attempts": number; "next_run_at": string; "owner_id": string; "resource_id": string; "result"?: JSONValue; "state": string; "total": number; "updated_at": string };
   "JobDetail": { "items": Array<Schemas["JobItem"]>; "job": Schemas["Job"] };
   "JobEvent": { "created_at": string; "data"?: JSONValue; "id": string; "job_id": string; "level": string; "message": string };
+  "JobID": { "job_id": string };
   "JobItem": { "detail"?: JSONValue; "index": number; "resource_id": string; "state": string };
   "LegacyDomain": { "addtime"?: string; "aid"?: string; "aremark"?: string; "category_name"?: string; "id"?: string; "is_hide"?: number; "is_sso"?: number; "name"?: string; "remark"?: string; "thirdid"?: string; "type"?: string; "typename"?: string };
   "MonitorData": { "backup_value"?: string; "condition_ids"?: (Array<string> | null); "condition_threshold"?: number; "connect_ip"?: string; "expected_body"?: string; "expected_status"?: number; "failures"?: number; "frequency_seconds"?: number; "host"?: string; "main_value"?: string; "mode"?: string; "name"?: string; "port"?: number; "probe"?: string; "proxied"?: boolean; "proxy"?: boolean; "proxy_url"?: ""; "record_id"?: string; "recoveries"?: number; "state"?: Schemas["MonitorState"]; "target"?: string; "timeout_seconds"?: number; "tls_verify"?: (boolean | null); [key: string]: unknown };
@@ -86,6 +122,11 @@ export type Schemas = {
   "OptimizationQuota": { "remaining"?: number; "source_provider": "wetest" | "hostmonit" | "xingpingcn"; "unlimited": boolean };
   "OptimizationSettings": { "source_config"?: { [key: string]: string }; "source_provider"?: "" | "wetest" | "hostmonit" | "xingpingcn"; "source_url"?: string };
   "Pagination": { "total": number };
+  "Passkey": { "active": boolean; "created_at": string; "id": string; "last_used_at"?: (string | null); "name": string };
+  "PasskeyAssertion": { "authenticatorAttachment"?: "platform" | "cross-platform"; "clientExtensionResults"?: Schemas["JSONObject"]; "id": string; "rawId": string; "response": { "authenticatorData": string; "clientDataJSON": string; "signature": string; "userHandle": string }; "type": "public-key" };
+  "PasskeyAttestation": { "authenticatorAttachment"?: "platform" | "cross-platform"; "clientExtensionResults"?: Schemas["JSONObject"]; "id": string; "rawId": string; "response": { "attestationObject": string; "authenticatorData"?: string; "clientDataJSON": string; "publicKey"?: string; "publicKeyAlgorithm"?: number; "transports"?: Array<string> }; "type": "public-key" };
+  "PasskeyAuthentication": { "challenge_id": string; "publicKey": { "allowCredentials"?: Array<{ "id": string; "transports"?: Array<string>; "type": "public-key" }>; "challenge": string; "extensions"?: Schemas["JSONObject"]; "hints"?: Array<string>; "rpId"?: string; "timeout"?: number; "userVerification"?: "required" | "preferred" | "discouraged" } };
+  "PasskeyRegistration": { "challenge_id": string; "publicKey": { "attestation"?: string; "attestationFormats"?: Array<string>; "authenticatorSelection"?: { "authenticatorAttachment"?: "platform" | "cross-platform"; "requireResidentKey"?: boolean; "residentKey"?: "required" | "preferred" | "discouraged"; "userVerification"?: "required" | "preferred" | "discouraged" }; "challenge": string; "excludeCredentials"?: Array<{ "id": string; "transports"?: Array<string>; "type": "public-key" }>; "extensions"?: Schemas["JSONObject"]; "hints"?: Array<string>; "pubKeyCredParams": Array<{ "alg": number; "type": "public-key" }>; "rp": { "id"?: string; "name": string }; "timeout"?: number; "user": { "displayName": string; "id": string; "name": string } } };
   "Preferences": { "density"?: string; "reduce_motion"?: boolean; "theme"?: "light" | "dark" | "system" };
   "Probe": { "connect_ip"?: string; "expected_body"?: string; "expected_status"?: number; "host"?: string; "port"?: number; "probe": string; "proxy"?: boolean; "proxy_url"?: string; "target": string; "timeout_seconds": number; "tls_verify"?: (boolean | null) };
   "ProbeResult": { "checked_at": string; "error"?: string; "healthy": boolean; "latency_ms": number; "status_code"?: number };
@@ -95,7 +136,10 @@ export type Schemas = {
   "ProxyProfileDataConfiguration": { "test_url"?: string; "url"?: string };
   "ProxyProfileDataObject": { "active": boolean; "created_at": string; "data": Schemas["ProxyProfileData"]; "domain_id"?: string; "id": string; "kind": "proxy_profiles"; "name": string; "owner_id": string; "updated_at": string; "version": number };
   "QueuedJob": { "job": Schemas["Job"] };
+  "RecheckDeploymentResponse": { "check_id": string; "job_id": string };
   "RecordCheckResult": { "answers": Array<Schemas["DNSAnswer"]>; "matched": boolean; "queryName": string; "rcode": number; "record": Schemas["DNSRecord"]; "status": "active" | "mismatch" | "not_found" | "resolver_error" };
+  "RecordGrantRule": { "actions": Array<"read" | "create" | "update" | "delete" | "status">; "name": string; "subtree": boolean; "types": Array<string> };
+  "RecordGrantState": { "domain_id": string; "external": boolean; "permissions": Array<string>; "restricted": boolean; "revision": string; "rules": Array<Schemas["RecordGrantRule"]>; "user_id": string };
   "RegistryDates": { "domain": string; "expires_at"?: (string | null); "registered_at"?: (string | null); "source": string };
   "ResourceObject": (Schemas["CertificateDataObject"] | Schemas["IssuerAccountDataObject"] | Schemas["DeployAccountDataObject"] | Schemas["DeploymentDataObject"] | Schemas["MonitorDataObject"] | Schemas["ScheduleDataObject"] | Schemas["OptimizationDataObject"] | Schemas["NotificationDataObject"] | Schemas["DelegationDataObject"] | Schemas["AliasDataObject"] | Schemas["CategoryDataObject"] | Schemas["ProxyProfileDataObject"]);
   "RetentionSettings": { "audit_days"?: number; "job_days"?: number; [key: string]: unknown };
@@ -108,8 +152,28 @@ export type Schemas = {
   "Settings": { "items": Schemas["SettingsItems"] };
   "SettingsItems": { "deployment_security"?: Schemas["DeploymentSecuritySettings"]; "network"?: Schemas["NetworkSettings"]; "optimization"?: Schemas["OptimizationSettings"]; "retention"?: Schemas["RetentionSettings"]; "security"?: Schemas["SecuritySettings"]; "site"?: Schemas["SiteSettings"] };
   "SiteSettings": { "certificate_renew_before_days"?: number; "domain_expiry_days"?: string; "name"?: string; "notice"?: string; "timezone"?: string; [key: string]: unknown };
+  "SnapshotAlert": { "baseline_id": string; "closed_at": string; "id": string; "ignore_until": string; "key": string; "line": string; "name": string; "notified": boolean; "opened_at": string; "public_status": "unchecked" | "matched" | "pending" | "expected" | "mismatch" | "error"; "snapshot_id": string; "source": "known" | "unknown"; "status": "open" | "recovered" | "accepted"; "type": string };
+  "SnapshotDiff": { "after": Array<string>; "before": Array<string>; "change": "added" | "modified" | "removed"; "key": string; "line": string; "name": string; "public_status": "unchecked" | "matched" | "pending" | "expected" | "mismatch" | "error"; "source": "known" | "unknown"; "type": string };
+  "SnapshotDiffPage": { "items": Array<Schemas["SnapshotDiff"]>; "pagination": Schemas["Pagination"] };
+  "SnapshotPolicy": { "baseline_id": string; "doh": boolean; "enabled": boolean; "interval_hours": number; "last_error": string; "mute_until": string; "next_run_at": string; "notify": boolean; "retention_days": number; "version": number };
+  "SnapshotTimeline": { "alerts": Array<Schemas["SnapshotAlert"]>; "can_manage": boolean; "can_restore": boolean; "items": Array<Schemas["HistorySnapshot"]>; "latest_id": string; "pagination": Schemas["Pagination"]; "policy": Schemas["SnapshotPolicy"] };
+  "TLSEndpoint": { "address": string; "chain"?: string; "fingerprint"?: string; "not_after"?: (string | null); "status": "passed" | "mismatch" | "dns_error" | "blocked" | "too_many_addresses" | "unreachable" | "handshake_failed" | "wrong_host" | "invalid_time" | "untrusted_chain" | "timeout" };
   "Token": { "created_at": Schemas["DateTime"]; "expires_at": Schemas["DateTime"]; "id": string; "name": string; "scopes": Array<"dns:read" | "dns:write" | "admin"> };
+  "TopologyDomain": { "account_id": string; "id": string; "name": string; "provider": string };
+  "TopologyEdge": { "account_id": string; "captured_at": string; "cycle": boolean; "domain_id": string; "enabled": boolean; "hosts": Array<string>; "line": string; "name": string; "provider": string; "proxied": boolean; "shared": boolean; "source": string; "target": string; "type": string; "wildcard": boolean; "zone": string };
+  "TopologyResponse": { "domains": Array<Schemas["TopologyDomain"]>; "items": Array<Schemas["TopologyEdge"]>; "pagination": Schemas["Pagination"] };
   "User": { "created_at": string; "enabled": boolean; "id": string; "preferences": (Schemas["Preferences"] | null); "role": "admin" | "restricted"; "totp_enabled": boolean; "username": string };
+  "WorkflowCatalog": { "resources": Array<Schemas["WorkflowResource"]>; "runs": Array<Schemas["WorkflowRun"]>; "versions": Array<Schemas["WorkflowVersion"]> };
+  "WorkflowDefinition": { "certificate_id": string; "certificate_version": number; "nodes": Array<Schemas["WorkflowNode"]> };
+  "WorkflowNode": { "days"?: number; "id": number; "kind": "issue" | "renew" | "condition" | "deploy" | "wait" | "verify" | "notify"; "next"?: number; "on_failure"?: number; "otherwise"?: number; "seconds"?: number; "target_id"?: string; "target_version"?: number };
+  "WorkflowPreview": { "changes": Array<string>; "steps": Array<Schemas["WorkflowStep"]> };
+  "WorkflowPublishRequest": { "automatic"?: boolean; "revision": number };
+  "WorkflowResource": { "certificate_id"?: string; "id": string; "kind": string; "name": string; "version": number };
+  "WorkflowRevisionRequest": { "revision": number };
+  "WorkflowRun": { "certificate_id": string; "created_at": string; "current": number; "id": string; "revision": number; "state": "running" | "held" | "paused" | "blocked" | "failed" | "succeeded" | "cancelled"; "steps": Array<Schemas["WorkflowStep"]>; "updated_at": string; "version": number; "workflow_id": string };
+  "WorkflowRunRequest": { "request_id": string; "revision": number };
+  "WorkflowStep": { "job_id"?: string; "kind": "issue" | "renew" | "condition" | "deploy" | "wait" | "verify" | "notify"; "message"?: string; "node_id": number; "state": string; "until"?: (string | null) };
+  "WorkflowVersion": { "automatic": boolean; "certificate_id": string; "created_at": string; "definition": Schemas["WorkflowDefinition"]; "id": string; "revision": number; "state": "draft" | "published" | "disabled"; "version": number };
   "patch_api_v1_accounts_idRequest": { "config"?: ({ [key: string]: string } | null); "name": (string | null); "remark"?: (string | null) };
   "patch_api_v1_domains_idRequest": { "category"?: string; "expires_at"?: (Schemas["DateTime"] | null); "expiry_notice_enabled"?: boolean; "hidden"?: boolean; "quicklogin_enabled"?: boolean; "registered_at"?: (Schemas["DateTime"] | null); "remark"?: string };
   "patch_api_v1_domains_id_cloudflare_hostnames_hostnameRequest": { "custom_metadata"?: { [key: string]: string }; "custom_origin_server"?: (string | null); "hostname"?: string; "ssl"?: Schemas["CloudflareSSL"]; [key: string]: unknown };
@@ -119,30 +183,62 @@ export type Schemas = {
   "post_api_cert_orderRequest": { "id"?: string; "sign": string; "timestamp": string; "uid": string };
   "post_api_domainRequest": { "aid"?: string; "id"?: string; "kw"?: string; "limit"?: string; "offset"?: string; "order"?: string; "sign": string; "sort"?: string; "timestamp": string; "type"?: string; "uid": string };
   "post_api_domain_idRequest": { "loginurl"?: string; "sign": string; "timestamp": string; "uid": string };
-  "post_api_record_operation_idRequest": { "action"?: string; "groupid"?: string; "keyword"?: string; "limit"?: string; "line"?: string; "mx"?: string; "name"?: string; "offset"?: string; "recordid"?: string; "recordinfo"?: string; "remark"?: string; "sign": string; "sortName"?: string; "sortOrder"?: string; "status"?: string; "subdomain"?: string; "timestamp": string; "ttl"?: string; "type"?: string; "uid": string; "value"?: string; "weight"?: string };
+  "post_api_record_operation_idRequest": { "action"?: string; "groupid"?: string; "keyword"?: string; "limit"?: string; "line"?: string; "mx"?: string; "name"?: string; "offset"?: string; "recordid"?: string; "recordinfo"?: string; "remark"?: string; "risk_confirmation"?: string; "sign": string; "sortName"?: string; "sortOrder"?: string; "status"?: string; "subdomain"?: string; "timestamp": string; "ttl"?: string; "type"?: string; "uid": string; "value"?: string; "weight"?: string };
   "post_api_v1_accountsRequest": { "config"?: ({ [key: string]: string } | null); "name": string; "provider": string; "remark"?: string };
   "post_api_v1_accounts_id_cloudflare_tunnelsRequest": { "config_src"?: string; "name": string; "tunnel_secret"?: string };
   "post_api_v1_accounts_id_cloudflare_tunnels_tunnel_routekindRequest": { "comment"?: string; "hostname"?: string; "network"?: string; "virtual_network_id"?: string };
+  "post_api_v1_assets_billsRequest": { "commit": boolean; "items": Array<Schemas["BillInput"]> };
   "post_api_v1_auth_domain_loginRequest": { "token": string };
   "post_api_v1_auth_loginRequest": { "captcha_answer"?: string; "captcha_token"?: string; "code"?: string; "password": string; "username": string };
+  "post_api_v1_auth_login_ldapRequest": Schemas["DirectoryLogin"];
+  "post_api_v1_auth_login_oidcRequest": Record<string, never>;
+  "post_api_v1_auth_login_passkey_beginRequest": { "captcha_answer"?: string; "captcha_token"?: string };
+  "post_api_v1_auth_login_passkey_finishRequest": { "challenge_id": string; "code"?: string; "credential": Schemas["PasskeyAssertion"] };
   "post_api_v1_auth_passwordRequest": { "current_password": string; "password": string };
   "post_api_v1_auth_totp_confirmRequest": { "code": string };
   "post_api_v1_auth_totp_disableRequest": { "code"?: string; "password": string };
   "post_api_v1_auth_totp_enrollRequest": { "password": string };
+  "post_api_v1_certificate_workflow_runs_id_cancelRequest": Schemas["WorkflowRevisionRequest"];
+  "post_api_v1_certificate_workflow_runs_id_pauseRequest": Schemas["WorkflowRevisionRequest"];
+  "post_api_v1_certificate_workflow_runs_id_resumeRequest": Schemas["WorkflowRevisionRequest"];
+  "post_api_v1_certificate_workflowsRequest": Schemas["WorkflowDefinition"];
+  "post_api_v1_certificate_workflows_id_disableRequest": Schemas["WorkflowPublishRequest"];
+  "post_api_v1_certificate_workflows_id_publishRequest": Schemas["WorkflowPublishRequest"];
+  "post_api_v1_certificate_workflows_id_runRequest": Schemas["WorkflowRunRequest"];
+  "post_api_v1_certificate_workflows_previewRequest": Schemas["WorkflowDefinition"];
   "post_api_v1_certificates_id_downloadRequest": { "format": "pem" | "crt" | "fullchain" | "key" | "pfx"; "password"?: string };
   "post_api_v1_certificates_importRequest": { "fullchain": string; "name"?: string; "private_key": string; "version"?: number };
+  "post_api_v1_cluster_sync_policiesRequest": { "ca_pem"?: string; "domain_id": string; "endpoint": string; "name": string; "namespace": string; "suffix": string; "token": string };
+  "post_api_v1_cluster_sync_policies_id_credentialsRequest": { "ca_pem"?: string; "token": string; "version": number };
+  "post_api_v1_cluster_sync_policies_id_modeRequest": { "mode": "preview" | "watch" | "enabled" | "paused" | "retired"; "version": number };
+  "post_api_v1_cluster_sync_policies_id_planRequest": { "scan_id": string; "version": number };
+  "post_api_v1_cluster_sync_policies_id_scanRequest": { "version": number };
+  "post_api_v1_deployments_id_checksRequest": { "receipt_id": string; "version": number };
+  "post_api_v1_dns_plansRequest": Schemas["DNSPlanRequest"];
+  "post_api_v1_dns_plans_id_applyRequest": Schemas["DNSPlanApply"];
+  "post_api_v1_dns_plans_id_reverseRequest": Record<string, never>;
   "post_api_v1_domain_batchesRequest": { "data"?: { [key: string]: JSONValue }; "domains"?: Array<{ "account_id"?: string; "category"?: string; "name"?: string; "provider_domain_id"?: string; "remark"?: string }>; "ids"?: Array<string>; "operation": string };
   "post_api_v1_domainsRequest": { "account_id": string; "category"?: string; "create"?: boolean; "method"?: number; "name": string; "provider_domain_id": string; "remark"?: string };
+  "post_api_v1_domains_id_baselinesRequest": { "generation": number; "snapshot_id": string; "version": number };
   "post_api_v1_domains_id_cloudflare_dcvRequest": { "domain_id": string; "hostnames": (Array<string> | null); "line"?: string };
   "post_api_v1_domains_id_cloudflare_hostnamesRequest": { "custom_metadata"?: ({ [key: string]: string } | null); "custom_origin_server"?: string; "hostname": string; "ssl"?: (Schemas["CloudflareSSL"] | null) };
   "post_api_v1_domains_id_cloudflare_hostnames_batchRequest": { "action": "add" | "update" | "delete"; "custom_origin_server"?: (string | null); "hostnames"?: (Array<string> | null); "ids"?: (Array<string> | null); "ssl"?: (Schemas["CloudflareSSL"] | null) };
   "post_api_v1_domains_id_cloudflare_hostnames_hostname_txtRequest": { "domain_id": string; "line"?: string };
+  "post_api_v1_domains_id_ddns_tokensRequest": { "expires_in_days": number; "hostname": string; "label": string; "record_id": string; "type": "A" | "AAAA" };
+  "post_api_v1_domains_id_ddns_tokens_device_rotateRequest": Record<string, never>;
   "post_api_v1_domains_id_provider_aliasesRequest": { "name"?: string };
   "post_api_v1_domains_id_recordsRequest": Schemas["DNSRecordWrite"];
+  "post_api_v1_domains_id_snapshotsRequest": Record<string, never>;
+  "post_api_v1_domains_id_snapshots_ignoreRequest": { "alert_id": string; "until": (Schemas["DateTime"] | "") };
+  "post_api_v1_domains_id_snapshots_policyRequest": { "doh": boolean; "enabled": boolean; "interval_hours": number; "mute_until": (Schemas["DateTime"] | ""); "notify": boolean; "retention_days": number; "version": number };
+  "post_api_v1_identity_sources_kind_bindingsRequest": Schemas["IdentityBindingInput"];
   "post_api_v1_jobs_id_resolveRequest": { "reason": string; "resolution": "confirmed_success" | "confirmed_no_write" };
   "post_api_v1_objects_kindRequest": { "active"?: boolean; "data": Schemas["ObjectConfiguration"]; "domain_id"?: string; "name": string; "version"?: number };
   "post_api_v1_objects_kind_batchRequest": { "data"?: { [key: string]: JSONValue }; "domains"?: Array<{ "account_id"?: string; "category"?: string; "name"?: string; "provider_domain_id"?: string; "remark"?: string }>; "ids"?: Array<string>; "operation": string };
-  "post_api_v1_record_batchesRequest": { "domain_ids": (Array<string> | null); "operation": "create" | "update" | "delete" | "enable" | "disable" | "remark"; "records": (Array<Schemas["DNSRecord"]> | null) };
+  "post_api_v1_passkeys_id_revokeRequest": { "code"?: string; "current_password": string };
+  "post_api_v1_passkeys_register_beginRequest": { "code"?: string; "current_password": string; "name": string };
+  "post_api_v1_passkeys_register_finishRequest": { "challenge_id": string; "credential": Schemas["PasskeyAttestation"] };
+  "post_api_v1_record_batchesRequest": { "domain_ids": (Array<string> | null); "operation": "create" | "update" | "delete" | "enable" | "disable" | "remark"; "records": (Array<Schemas["DNSRecord"]> | null); "risk_confirmation"?: string };
   "post_api_v1_record_changes_previewRequest": { "domain_ids": Array<string>; "name": string; "priority"?: number; "ttl"?: number; "type": string; "value": string };
   "post_api_v1_record_imports_previewRequest": { "domain_id": string; "file": string };
   "post_api_v1_setupRequest": { "password": string; "setup_token"?: string; "username": string };
@@ -154,16 +250,21 @@ export type Schemas = {
   "post_qqbot_webhookRequest": { "d": { "author"?: { "user_openid"?: string }; "event_ts"?: string; "id"?: string; "plain_token"?: string }; "id"?: string; "op": number; "t"?: string };
   "post_webhooks_qq_idRequest": { "d": { "author"?: { "user_openid"?: string }; "event_ts"?: string; "id"?: string; "plain_token"?: string }; "id"?: string; "op": number; "t"?: string };
   "put_api_v1_accounts_id_cloudflare_tunnels_tunnel_ingressRequest": { "config": Schemas["IngressConfig"]; "sync_dns"?: (boolean | null); "version"?: string };
+  "put_api_v1_assetsRequest": Schemas["AssetProfile"];
+  "put_api_v1_assets_remindersRequest": { "enabled": boolean };
   "put_api_v1_auth_preferencesRequest": { "density"?: string; "reduce_motion"?: boolean; "theme": "light" | "dark" | "system" };
   "put_api_v1_certificates_id_materialRequest": { "fullchain": string; "name"?: string; "private_key": string; "version"?: number };
+  "put_api_v1_deployments_id_checksRequest": Schemas["CertificateCheckPolicy"];
   "put_api_v1_domains_id_cloudflare_fallbackRequest": { "origin": string };
   "put_api_v1_domains_id_datesRequest": { "expires_at"?: (string | null); "expiry_notice_enabled"?: (boolean | null); "registered_at"?: (string | null) };
-  "put_api_v1_domains_id_record_groupsRequest": { "group_id"?: string; "record_ids"?: (Array<string> | null) };
+  "put_api_v1_domains_id_record_groupsRequest": { "group_id": string; "record_ids": Array<string>; "risk_confirmation"?: string };
   "put_api_v1_domains_id_records_record_remarkRequest": { "remark"?: string };
   "put_api_v1_domains_id_records_record_statusRequest": { "enabled"?: boolean };
   "put_api_v1_domains_id_weightsRequest": { "enabled"?: (boolean | null); "line"?: string; "name"?: string; "record_id"?: string; "type"?: string; "weight"?: number };
+  "put_api_v1_identity_sources_kindRequest": Schemas["IdentitySourceInput"];
   "put_api_v1_settingsRequest": { "items": Schemas["SettingsItems"] };
   "put_api_v1_users_id_grantsRequest": { "items": (Array<Schemas["Grant"]> | null) };
+  "put_api_v1_users_id_record_grants_domainRequest": { "restore_domain"?: boolean; "revision": string; "rules": Array<Schemas["RecordGrantRule"]> };
 };
 
 export type Operations = {
@@ -208,7 +309,7 @@ export type Operations = {
     headerParams: Record<string, never>;
     body: Schemas["post_api_record_operation_idRequest"];
     responses: {
-      "200": ({ "rows": Array<{ "Line"?: string; "LineName"?: string; "MX"?: (number | null); "Name"?: string; "RecordId"?: string; "Remark"?: string; "Status"?: "0" | "1"; "TTL"?: number; "Type"?: string; "UpdateTime"?: JSONValue; "Value"?: (string | Array<string>); "Weight"?: (number | null) }>; "total": number } | Array<{ "Line"?: string; "LineName"?: string; "MX"?: (number | null); "Name"?: string; "RecordId"?: string; "Remark"?: string; "Status"?: "0" | "1"; "TTL"?: number; "Type"?: string; "UpdateTime"?: JSONValue; "Value"?: (string | Array<string>); "Weight"?: (number | null) }> | { "code": number; "msg": string });
+      "200": ({ "rows": Array<{ "Line"?: string; "LineName"?: string; "MX"?: (number | null); "Name"?: string; "RecordId"?: string; "Remark"?: string; "Status"?: "0" | "1"; "TTL"?: number; "Type"?: string; "UpdateTime"?: JSONValue; "Value"?: (string | Array<string>); "Weight"?: (number | null) }>; "total": number } | Array<{ "Line"?: string; "LineName"?: string; "MX"?: (number | null); "Name"?: string; "RecordId"?: string; "Remark"?: string; "Status"?: "0" | "1"; "TTL"?: number; "Type"?: string; "UpdateTime"?: JSONValue; "Value"?: (string | Array<string>); "Weight"?: (number | null) }> | { "code": number; "msg": string } | { "batch_risk": Schemas["BatchRisk"]; "code": -1; "msg": string });
     };
   };
   "get_api_v1_accounts": {
@@ -515,6 +616,123 @@ export type Operations = {
       "502": Schemas["Error"];
     };
   };
+  "get_api_v1_assets": {
+    method: "GET";
+    path: "/api/v1/assets";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": { "items": Array<Schemas["AssetItem"]>; "reminders_enabled": boolean };
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "413": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "put_api_v1_assets": {
+    method: "PUT";
+    path: "/api/v1/assets";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["put_api_v1_assetsRequest"];
+    responses: {
+      "200": Schemas["OK"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "413": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "get_api_v1_assets_bills": {
+    method: "GET";
+    path: "/api/v1/assets/bills";
+    pathParams: Record<string, never>;
+    queryParams: { "currency"?: string; "month"?: string; "registrar"?: string };
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["BillReport"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "413": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "post_api_v1_assets_bills": {
+    method: "POST";
+    path: "/api/v1/assets/bills";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_assets_billsRequest"];
+    responses: {
+      "200": Schemas["BillImport"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "413": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "get_api_v1_assets_bills_export": {
+    method: "GET";
+    path: "/api/v1/assets/bills/export";
+    pathParams: Record<string, never>;
+    queryParams: { "currency"?: string; "month"?: string; "registrar"?: string };
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": { "base64": boolean; "content": string; "content_type": string; "filename": string; "total": number };
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "413": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "put_api_v1_assets_reminders": {
+    method: "PUT";
+    path: "/api/v1/assets/reminders";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["put_api_v1_assets_remindersRequest"];
+    responses: {
+      "200": Schemas["OK"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "413": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
   "get_api_v1_audit": {
     method: "GET";
     path: "/api/v1/audit";
@@ -550,7 +768,7 @@ export type Operations = {
     path: "/api/v1/auth/domain-login";
     pathParams: Record<string, never>;
     queryParams: Record<string, never>;
-    headerParams: { "X-CSRF-Token"?: string };
+    headerParams: Record<string, never>;
     body: Schemas["post_api_v1_auth_domain_loginRequest"];
     responses: {
       "200": Schemas["Session"];
@@ -567,7 +785,7 @@ export type Operations = {
     path: "/api/v1/auth/login";
     pathParams: Record<string, never>;
     queryParams: Record<string, never>;
-    headerParams: { "X-CSRF-Token"?: string };
+    headerParams: Record<string, never>;
     body: Schemas["post_api_v1_auth_loginRequest"];
     responses: {
       "200": Schemas["Session"];
@@ -578,6 +796,105 @@ export type Operations = {
       "409": Schemas["Error"];
       "429": Schemas["Error"];
       "500": Schemas["Error"];
+    };
+  };
+  "get_api_v1_auth_login_federation": {
+    method: "GET";
+    path: "/api/v1/auth/login/federation";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["FederationMethods"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_auth_login_ldap": {
+    method: "POST";
+    path: "/api/v1/auth/login/ldap";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: Schemas["post_api_v1_auth_login_ldapRequest"];
+    responses: {
+      "200": Schemas["Session"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "429": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "post_api_v1_auth_login_oidc": {
+    method: "POST";
+    path: "/api/v1/auth/login/oidc";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: Schemas["post_api_v1_auth_login_oidcRequest"];
+    responses: {
+      "200": { "url": string };
+      "400": Schemas["Error"];
+      "403": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "get_api_v1_auth_login_oidc_callback": {
+    method: "GET";
+    path: "/api/v1/auth/login/oidc/callback";
+    pathParams: Record<string, never>;
+    queryParams: { "code"?: string; "error"?: string; "iss"?: string; "state"?: string };
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "303": undefined;
+    };
+  };
+  "get_api_v1_auth_login_passkey": {
+    method: "GET";
+    path: "/api/v1/auth/login/passkey";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": { "enabled": boolean };
+    };
+  };
+  "post_api_v1_auth_login_passkey_begin": {
+    method: "POST";
+    path: "/api/v1/auth/login/passkey/begin";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "Origin": string };
+    body: Schemas["post_api_v1_auth_login_passkey_beginRequest"];
+    responses: {
+      "200": Schemas["PasskeyAuthentication"];
+      "400": Schemas["Error"];
+      "403": Schemas["Error"];
+      "429": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "post_api_v1_auth_login_passkey_finish": {
+    method: "POST";
+    path: "/api/v1/auth/login/passkey/finish";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "Origin": string };
+    body: Schemas["post_api_v1_auth_login_passkey_finishRequest"];
+    responses: {
+      "200": Schemas["Session"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "429": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
     };
   };
   "post_api_v1_auth_logout": {
@@ -617,7 +934,7 @@ export type Operations = {
     path: "/api/v1/auth/password";
     pathParams: Record<string, never>;
     queryParams: Record<string, never>;
-    headerParams: { "X-CSRF-Token"?: string };
+    headerParams: { "X-CSRF-Token": string };
     body: Schemas["post_api_v1_auth_passwordRequest"];
     responses: {
       "200": Schemas["OK"];
@@ -634,7 +951,7 @@ export type Operations = {
     path: "/api/v1/auth/preferences";
     pathParams: Record<string, never>;
     queryParams: Record<string, never>;
-    headerParams: { "X-CSRF-Token"?: string };
+    headerParams: { "X-CSRF-Token": string };
     body: Schemas["put_api_v1_auth_preferencesRequest"];
     responses: {
       "200": Schemas["Preferences"];
@@ -651,7 +968,7 @@ export type Operations = {
     path: "/api/v1/auth/totp/confirm";
     pathParams: Record<string, never>;
     queryParams: Record<string, never>;
-    headerParams: { "X-CSRF-Token"?: string };
+    headerParams: { "X-CSRF-Token": string };
     body: Schemas["post_api_v1_auth_totp_confirmRequest"];
     responses: {
       "200": Schemas["OK"];
@@ -668,7 +985,7 @@ export type Operations = {
     path: "/api/v1/auth/totp/disable";
     pathParams: Record<string, never>;
     queryParams: Record<string, never>;
-    headerParams: { "X-CSRF-Token"?: string };
+    headerParams: { "X-CSRF-Token": string };
     body: Schemas["post_api_v1_auth_totp_disableRequest"];
     responses: {
       "200": Schemas["OK"];
@@ -685,10 +1002,162 @@ export type Operations = {
     path: "/api/v1/auth/totp/enroll";
     pathParams: Record<string, never>;
     queryParams: Record<string, never>;
-    headerParams: { "X-CSRF-Token"?: string };
+    headerParams: { "X-CSRF-Token": string };
     body: Schemas["post_api_v1_auth_totp_enrollRequest"];
     responses: {
       "200": { "otpauth_uri": string; "secret": string };
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_certificate_workflow_runs_id_cancel": {
+    method: "POST";
+    path: "/api/v1/certificate-workflow-runs/{id}/cancel";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_certificate_workflow_runs_id_cancelRequest"];
+    responses: {
+      "200": Schemas["WorkflowRun"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_certificate_workflow_runs_id_pause": {
+    method: "POST";
+    path: "/api/v1/certificate-workflow-runs/{id}/pause";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_certificate_workflow_runs_id_pauseRequest"];
+    responses: {
+      "200": Schemas["WorkflowRun"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_certificate_workflow_runs_id_resume": {
+    method: "POST";
+    path: "/api/v1/certificate-workflow-runs/{id}/resume";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_certificate_workflow_runs_id_resumeRequest"];
+    responses: {
+      "200": Schemas["WorkflowRun"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "get_api_v1_certificate_workflows": {
+    method: "GET";
+    path: "/api/v1/certificate-workflows";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["WorkflowCatalog"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_certificate_workflows": {
+    method: "POST";
+    path: "/api/v1/certificate-workflows";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_certificate_workflowsRequest"];
+    responses: {
+      "201": Schemas["WorkflowVersion"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_certificate_workflows_preview": {
+    method: "POST";
+    path: "/api/v1/certificate-workflows/preview";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_certificate_workflows_previewRequest"];
+    responses: {
+      "200": Schemas["WorkflowPreview"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_certificate_workflows_id_disable": {
+    method: "POST";
+    path: "/api/v1/certificate-workflows/{id}/disable";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_certificate_workflows_id_disableRequest"];
+    responses: {
+      "200": Schemas["WorkflowVersion"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_certificate_workflows_id_publish": {
+    method: "POST";
+    path: "/api/v1/certificate-workflows/{id}/publish";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_certificate_workflows_id_publishRequest"];
+    responses: {
+      "200": Schemas["WorkflowVersion"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_certificate_workflows_id_run": {
+    method: "POST";
+    path: "/api/v1/certificate-workflows/{id}/run";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_certificate_workflows_id_runRequest"];
+    responses: {
+      "202": Schemas["WorkflowRun"];
       "400": Schemas["Error"];
       "401": Schemas["Error"];
       "403": Schemas["Error"];
@@ -748,6 +1217,130 @@ export type Operations = {
       "500": Schemas["Error"];
     };
   };
+  "get_api_v1_cluster_sync_policies": {
+    method: "GET";
+    path: "/api/v1/cluster-sync-policies";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": { "items": Array<Schemas["ClusterPolicy"]> };
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_cluster_sync_policies": {
+    method: "POST";
+    path: "/api/v1/cluster-sync-policies";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_cluster_sync_policiesRequest"];
+    responses: {
+      "201": { "policy": Schemas["ClusterPolicy"] };
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "get_api_v1_cluster_sync_policies_id": {
+    method: "GET";
+    path: "/api/v1/cluster-sync-policies/{id}";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": { "items": Array<Schemas["ClusterDiff"]>; "policy": Schemas["ClusterPolicy"] };
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_cluster_sync_policies_id_credentials": {
+    method: "POST";
+    path: "/api/v1/cluster-sync-policies/{id}/credentials";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_cluster_sync_policies_id_credentialsRequest"];
+    responses: {
+      "200": { "policy": Schemas["ClusterPolicy"] };
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_cluster_sync_policies_id_mode": {
+    method: "POST";
+    path: "/api/v1/cluster-sync-policies/{id}/mode";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_cluster_sync_policies_id_modeRequest"];
+    responses: {
+      "200": { "policy": Schemas["ClusterPolicy"] };
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_cluster_sync_policies_id_plan": {
+    method: "POST";
+    path: "/api/v1/cluster-sync-policies/{id}/plan";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_cluster_sync_policies_id_planRequest"];
+    responses: {
+      "202": Schemas["DNSPlanAccepted"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_cluster_sync_policies_id_scan": {
+    method: "POST";
+    path: "/api/v1/cluster-sync-policies/{id}/scan";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_cluster_sync_policies_id_scanRequest"];
+    responses: {
+      "202": Schemas["JobID"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
   "get_api_v1_dashboard": {
     method: "GET";
     path: "/api/v1/dashboard";
@@ -761,6 +1354,146 @@ export type Operations = {
       "403": Schemas["Error"];
       "404": Schemas["Error"];
       "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "get_api_v1_deployments_id_checks": {
+    method: "GET";
+    path: "/api/v1/deployments/{id}/checks";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["DeploymentCheckView"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_deployments_id_checks": {
+    method: "POST";
+    path: "/api/v1/deployments/{id}/checks";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token"?: string };
+    body: Schemas["post_api_v1_deployments_id_checksRequest"];
+    responses: {
+      "202": Schemas["RecheckDeploymentResponse"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "put_api_v1_deployments_id_checks": {
+    method: "PUT";
+    path: "/api/v1/deployments/{id}/checks";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token"?: string };
+    body: Schemas["put_api_v1_deployments_id_checksRequest"];
+    responses: {
+      "200": Schemas["DeploymentCheckView"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "get_api_v1_dns_plans": {
+    method: "GET";
+    path: "/api/v1/dns-plans";
+    pathParams: Record<string, never>;
+    queryParams: { "page"?: number; "page_size"?: number };
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["DNSPlanList"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_dns_plans": {
+    method: "POST";
+    path: "/api/v1/dns-plans";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token"?: string };
+    body: Schemas["post_api_v1_dns_plansRequest"];
+    responses: {
+      "202": Schemas["DNSPlanAccepted"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "get_api_v1_dns_plans_id": {
+    method: "GET";
+    path: "/api/v1/dns-plans/{id}";
+    pathParams: { "id": string };
+    queryParams: { "kind"?: "same" | "add" | "conflict" | "target_only" | "unsupported"; "page"?: number; "page_size"?: number };
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["DNSPlanPage"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_dns_plans_id_apply": {
+    method: "POST";
+    path: "/api/v1/dns-plans/{id}/apply";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token"?: string };
+    body: Schemas["post_api_v1_dns_plans_id_applyRequest"];
+    responses: {
+      "202": Schemas["DNSPlanAccepted"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": (Schemas["Error"] | Schemas["BatchRiskChallenge"]);
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_dns_plans_id_reverse": {
+    method: "POST";
+    path: "/api/v1/dns-plans/{id}/reverse";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token"?: string };
+    body: Schemas["post_api_v1_dns_plans_id_reverseRequest"];
+    responses: {
+      "202": Schemas["DNSPlanAccepted"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
       "500": Schemas["Error"];
     };
   };
@@ -861,6 +1594,24 @@ export type Operations = {
       "403": Schemas["Error"];
       "404": Schemas["Error"];
       "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_domains_id_baselines": {
+    method: "POST";
+    path: "/api/v1/domains/{id}/baselines";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_domains_id_baselinesRequest"];
+    responses: {
+      "200": Schemas["OK"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
       "500": Schemas["Error"];
     };
   };
@@ -1193,6 +1944,76 @@ export type Operations = {
       "502": Schemas["Error"];
     };
   };
+  "get_api_v1_domains_id_ddns_tokens": {
+    method: "GET";
+    path: "/api/v1/domains/{id}/ddns-tokens";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["DDNSList"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_domains_id_ddns_tokens": {
+    method: "POST";
+    path: "/api/v1/domains/{id}/ddns-tokens";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_domains_id_ddns_tokensRequest"];
+    responses: {
+      "201": Schemas["DDNSIssued"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "delete_api_v1_domains_id_ddns_tokens_device": {
+    method: "DELETE";
+    path: "/api/v1/domains/{id}/ddns-tokens/{device}";
+    pathParams: { "id": string; "device": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: never;
+    responses: {
+      "200": Schemas["OK"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_domains_id_ddns_tokens_device_rotate": {
+    method: "POST";
+    path: "/api/v1/domains/{id}/ddns-tokens/{device}/rotate";
+    pathParams: { "id": string; "device": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_domains_id_ddns_tokens_device_rotateRequest"];
+    responses: {
+      "200": Schemas["DDNSIssued"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
   "post_api_v1_domains_id_login_links": {
     method: "POST";
     path: "/api/v1/domains/{id}/login-links";
@@ -1294,7 +2115,9 @@ export type Operations = {
       "403": Schemas["Error"];
       "404": Schemas["Error"];
       "409": Schemas["Error"];
+      "422": (Schemas["Error"] | Schemas["BatchRiskChallenge"]);
       "500": Schemas["Error"];
+      "502": Schemas["Error"];
     };
   };
   "get_api_v1_domains_id_record_logs": {
@@ -1480,6 +2303,92 @@ export type Operations = {
       "502": Schemas["Error"];
     };
   };
+  "get_api_v1_domains_id_snapshots": {
+    method: "GET";
+    path: "/api/v1/domains/{id}/snapshots";
+    pathParams: { "id": string };
+    queryParams: { "page"?: number; "page_size"?: number };
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["SnapshotTimeline"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_domains_id_snapshots": {
+    method: "POST";
+    path: "/api/v1/domains/{id}/snapshots";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_domains_id_snapshotsRequest"] | undefined;
+    responses: {
+      "202": Schemas["JobID"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "get_api_v1_domains_id_snapshots_diff": {
+    method: "GET";
+    path: "/api/v1/domains/{id}/snapshots/diff";
+    pathParams: { "id": string };
+    queryParams: { "from": string; "page"?: number; "page_size"?: number; "to": string };
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["SnapshotDiffPage"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_domains_id_snapshots_ignore": {
+    method: "POST";
+    path: "/api/v1/domains/{id}/snapshots/ignore";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_domains_id_snapshots_ignoreRequest"];
+    responses: {
+      "200": Schemas["OK"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_domains_id_snapshots_policy": {
+    method: "POST";
+    path: "/api/v1/domains/{id}/snapshots/policy";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_domains_id_snapshots_policyRequest"];
+    responses: {
+      "200": Schemas["OK"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "422": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
   "get_api_v1_domains_id_weights": {
     method: "GET";
     path: "/api/v1/domains/{id}/weights";
@@ -1503,6 +2412,73 @@ export type Operations = {
     queryParams: Record<string, never>;
     headerParams: { "X-CSRF-Token"?: string };
     body: Schemas["put_api_v1_domains_id_weightsRequest"];
+    responses: {
+      "200": Schemas["OK"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "get_api_v1_identity_sources": {
+    method: "GET";
+    path: "/api/v1/identity-sources";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["IdentitySourceList"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "put_api_v1_identity_sources_kind": {
+    method: "PUT";
+    path: "/api/v1/identity-sources/{kind}";
+    pathParams: { "kind": "oidc" | "ldap" };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["put_api_v1_identity_sources_kindRequest"];
+    responses: {
+      "200": Schemas["OK"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_identity_sources_kind_bindings": {
+    method: "POST";
+    path: "/api/v1/identity-sources/{kind}/bindings";
+    pathParams: { "kind": "oidc" | "ldap" };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["post_api_v1_identity_sources_kind_bindingsRequest"];
+    responses: {
+      "201": { "id": string };
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "delete_api_v1_identity_sources_kind_bindings_id": {
+    method: "DELETE";
+    path: "/api/v1/identity-sources/{kind}/bindings/{id}";
+    pathParams: { "kind": "oidc" | "ldap"; "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: never;
     responses: {
       "200": Schemas["OK"];
       "400": Schemas["Error"];
@@ -1640,6 +2616,7 @@ export type Operations = {
       "403": Schemas["Error"];
       "404": Schemas["Error"];
       "409": Schemas["Error"];
+      "422": Schemas["Error"];
       "500": Schemas["Error"];
     };
   };
@@ -1827,6 +2804,77 @@ export type Operations = {
       "500": Schemas["Error"];
     };
   };
+  "get_api_v1_passkeys": {
+    method: "GET";
+    path: "/api/v1/passkeys";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": { "enabled": boolean; "items": Array<Schemas["Passkey"]> };
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "post_api_v1_passkeys_register_begin": {
+    method: "POST";
+    path: "/api/v1/passkeys/register/begin";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string; "Origin": string };
+    body: Schemas["post_api_v1_passkeys_register_beginRequest"];
+    responses: {
+      "200": Schemas["PasskeyRegistration"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "429": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "post_api_v1_passkeys_register_finish": {
+    method: "POST";
+    path: "/api/v1/passkeys/register/finish";
+    pathParams: Record<string, never>;
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string; "Origin": string };
+    body: Schemas["post_api_v1_passkeys_register_finishRequest"];
+    responses: {
+      "201": Schemas["Passkey"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+      "503": Schemas["Error"];
+    };
+  };
+  "post_api_v1_passkeys_id_revoke": {
+    method: "POST";
+    path: "/api/v1/passkeys/{id}/revoke";
+    pathParams: { "id": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string; "Origin": string };
+    body: Schemas["post_api_v1_passkeys_id_revokeRequest"];
+    responses: {
+      "200": Schemas["OK"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "429": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
   "get_api_v1_providers": {
     method: "GET";
     path: "/api/v1/providers";
@@ -1859,6 +2907,7 @@ export type Operations = {
       "403": Schemas["Error"];
       "404": Schemas["Error"];
       "409": Schemas["Error"];
+      "422": (Schemas["Error"] | Schemas["BatchRiskChallenge"]);
       "500": Schemas["Error"];
     };
   };
@@ -1948,7 +2997,7 @@ export type Operations = {
     path: "/api/v1/setup";
     pathParams: Record<string, never>;
     queryParams: Record<string, never>;
-    headerParams: { "X-CSRF-Token"?: string };
+    headerParams: Record<string, never>;
     body: Schemas["post_api_v1_setupRequest"];
     responses: {
       "200": Schemas["Session"];
@@ -2015,7 +3064,7 @@ export type Operations = {
     path: "/api/v1/tokens";
     pathParams: Record<string, never>;
     queryParams: Record<string, never>;
-    headerParams: { "X-CSRF-Token"?: string };
+    headerParams: { "X-CSRF-Token": string };
     body: Schemas["post_api_v1_tokensRequest"];
     responses: {
       "201": { "id": string; "name": string; "token": string };
@@ -2032,10 +3081,27 @@ export type Operations = {
     path: "/api/v1/tokens/{id}";
     pathParams: { "id": string };
     queryParams: Record<string, never>;
-    headerParams: { "X-CSRF-Token"?: string };
+    headerParams: { "X-CSRF-Token": string };
     body: never;
     responses: {
       "200": Schemas["OK"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "get_api_v1_topology": {
+    method: "GET";
+    path: "/api/v1/topology";
+    pathParams: Record<string, never>;
+    queryParams: { "account_id"?: string; "domain_id"?: string; "ip"?: string; "page"?: number; "page_size"?: number; "reverse"?: string; "search"?: string };
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["TopologyResponse"];
+      "400": Schemas["Error"];
       "401": Schemas["Error"];
       "403": Schemas["Error"];
       "404": Schemas["Error"];
@@ -2159,6 +3225,39 @@ export type Operations = {
       "500": Schemas["Error"];
     };
   };
+  "get_api_v1_users_id_record_grants_domain": {
+    method: "GET";
+    path: "/api/v1/users/{id}/record-grants/{domain}";
+    pathParams: { "id": string; "domain": string };
+    queryParams: Record<string, never>;
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": Schemas["RecordGrantState"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
+  "put_api_v1_users_id_record_grants_domain": {
+    method: "PUT";
+    path: "/api/v1/users/{id}/record-grants/{domain}";
+    pathParams: { "id": string; "domain": string };
+    queryParams: Record<string, never>;
+    headerParams: { "X-CSRF-Token": string };
+    body: Schemas["put_api_v1_users_id_record_grants_domainRequest"];
+    responses: {
+      "200": Schemas["RecordGrantState"];
+      "400": Schemas["Error"];
+      "401": Schemas["Error"];
+      "403": Schemas["Error"];
+      "404": Schemas["Error"];
+      "409": Schemas["Error"];
+      "500": Schemas["Error"];
+    };
+  };
   "get_cron": {
     method: "GET";
     path: "/cron";
@@ -2173,6 +3272,23 @@ export type Operations = {
       "403": string;
       "409": string;
       "503": string;
+    };
+  };
+  "get_ddns_update": {
+    method: "GET";
+    path: "/ddns/update";
+    pathParams: Record<string, never>;
+    queryParams: { "clear"?: false; "domains": string; "ip"?: string; "ipv6"?: string; "token": string; "verbose"?: boolean };
+    headerParams: Record<string, never>;
+    body: never;
+    responses: {
+      "200": string;
+      "400": "KO";
+      "403": "KO";
+      "409": "KO";
+      "429": "KO";
+      "502": "KO";
+      "503": "KO";
     };
   };
   "get_dmtask_status": {
@@ -2313,7 +3429,7 @@ export type Operations = {
 export type OperationID = keyof Operations;
 export type RequestBody<K extends OperationID> = Operations[K]['body'];
 export type Response<K extends OperationID, S extends keyof Operations[K]['responses']> = Operations[K]['responses'][S];
-export type Success<K extends OperationID> = Operations[K]['responses'][Extract<keyof Operations[K]['responses'], '200' | '201' | '202' | '204' | '302'>];
+export type Success<K extends OperationID> = Operations[K]['responses'][Extract<keyof Operations[K]['responses'], '200' | '201' | '202' | '204' | '302' | '303'>];
 
 export const endpoints = {
   "post_api_cert_order": { method: "POST", path: "/api/cert/order" },
@@ -2337,10 +3453,23 @@ export const endpoints = {
   "get_api_v1_accounts_id_cloudflare_tunnels_tunnel_routekind_route": { method: "GET", path: "/api/v1/accounts/{id}/cloudflare/tunnels/{tunnel}/{routekind}/{route}" },
   "get_api_v1_accounts_id_domains": { method: "GET", path: "/api/v1/accounts/{id}/domains" },
   "post_api_v1_accounts_id_verify": { method: "POST", path: "/api/v1/accounts/{id}/verify" },
+  "get_api_v1_assets": { method: "GET", path: "/api/v1/assets" },
+  "put_api_v1_assets": { method: "PUT", path: "/api/v1/assets" },
+  "get_api_v1_assets_bills": { method: "GET", path: "/api/v1/assets/bills" },
+  "post_api_v1_assets_bills": { method: "POST", path: "/api/v1/assets/bills" },
+  "get_api_v1_assets_bills_export": { method: "GET", path: "/api/v1/assets/bills/export" },
+  "put_api_v1_assets_reminders": { method: "PUT", path: "/api/v1/assets/reminders" },
   "get_api_v1_audit": { method: "GET", path: "/api/v1/audit" },
   "get_api_v1_auth_captcha": { method: "GET", path: "/api/v1/auth/captcha" },
   "post_api_v1_auth_domain_login": { method: "POST", path: "/api/v1/auth/domain-login" },
   "post_api_v1_auth_login": { method: "POST", path: "/api/v1/auth/login" },
+  "get_api_v1_auth_login_federation": { method: "GET", path: "/api/v1/auth/login/federation" },
+  "post_api_v1_auth_login_ldap": { method: "POST", path: "/api/v1/auth/login/ldap" },
+  "post_api_v1_auth_login_oidc": { method: "POST", path: "/api/v1/auth/login/oidc" },
+  "get_api_v1_auth_login_oidc_callback": { method: "GET", path: "/api/v1/auth/login/oidc/callback" },
+  "get_api_v1_auth_login_passkey": { method: "GET", path: "/api/v1/auth/login/passkey" },
+  "post_api_v1_auth_login_passkey_begin": { method: "POST", path: "/api/v1/auth/login/passkey/begin" },
+  "post_api_v1_auth_login_passkey_finish": { method: "POST", path: "/api/v1/auth/login/passkey/finish" },
   "post_api_v1_auth_logout": { method: "POST", path: "/api/v1/auth/logout" },
   "get_api_v1_auth_me": { method: "GET", path: "/api/v1/auth/me" },
   "post_api_v1_auth_password": { method: "POST", path: "/api/v1/auth/password" },
@@ -2348,16 +3477,41 @@ export const endpoints = {
   "post_api_v1_auth_totp_confirm": { method: "POST", path: "/api/v1/auth/totp/confirm" },
   "post_api_v1_auth_totp_disable": { method: "POST", path: "/api/v1/auth/totp/disable" },
   "post_api_v1_auth_totp_enroll": { method: "POST", path: "/api/v1/auth/totp/enroll" },
+  "post_api_v1_certificate_workflow_runs_id_cancel": { method: "POST", path: "/api/v1/certificate-workflow-runs/{id}/cancel" },
+  "post_api_v1_certificate_workflow_runs_id_pause": { method: "POST", path: "/api/v1/certificate-workflow-runs/{id}/pause" },
+  "post_api_v1_certificate_workflow_runs_id_resume": { method: "POST", path: "/api/v1/certificate-workflow-runs/{id}/resume" },
+  "get_api_v1_certificate_workflows": { method: "GET", path: "/api/v1/certificate-workflows" },
+  "post_api_v1_certificate_workflows": { method: "POST", path: "/api/v1/certificate-workflows" },
+  "post_api_v1_certificate_workflows_preview": { method: "POST", path: "/api/v1/certificate-workflows/preview" },
+  "post_api_v1_certificate_workflows_id_disable": { method: "POST", path: "/api/v1/certificate-workflows/{id}/disable" },
+  "post_api_v1_certificate_workflows_id_publish": { method: "POST", path: "/api/v1/certificate-workflows/{id}/publish" },
+  "post_api_v1_certificate_workflows_id_run": { method: "POST", path: "/api/v1/certificate-workflows/{id}/run" },
   "post_api_v1_certificates_import": { method: "POST", path: "/api/v1/certificates/import" },
   "post_api_v1_certificates_id_download": { method: "POST", path: "/api/v1/certificates/{id}/download" },
   "put_api_v1_certificates_id_material": { method: "PUT", path: "/api/v1/certificates/{id}/material" },
+  "get_api_v1_cluster_sync_policies": { method: "GET", path: "/api/v1/cluster-sync-policies" },
+  "post_api_v1_cluster_sync_policies": { method: "POST", path: "/api/v1/cluster-sync-policies" },
+  "get_api_v1_cluster_sync_policies_id": { method: "GET", path: "/api/v1/cluster-sync-policies/{id}" },
+  "post_api_v1_cluster_sync_policies_id_credentials": { method: "POST", path: "/api/v1/cluster-sync-policies/{id}/credentials" },
+  "post_api_v1_cluster_sync_policies_id_mode": { method: "POST", path: "/api/v1/cluster-sync-policies/{id}/mode" },
+  "post_api_v1_cluster_sync_policies_id_plan": { method: "POST", path: "/api/v1/cluster-sync-policies/{id}/plan" },
+  "post_api_v1_cluster_sync_policies_id_scan": { method: "POST", path: "/api/v1/cluster-sync-policies/{id}/scan" },
   "get_api_v1_dashboard": { method: "GET", path: "/api/v1/dashboard" },
+  "get_api_v1_deployments_id_checks": { method: "GET", path: "/api/v1/deployments/{id}/checks" },
+  "post_api_v1_deployments_id_checks": { method: "POST", path: "/api/v1/deployments/{id}/checks" },
+  "put_api_v1_deployments_id_checks": { method: "PUT", path: "/api/v1/deployments/{id}/checks" },
+  "get_api_v1_dns_plans": { method: "GET", path: "/api/v1/dns-plans" },
+  "post_api_v1_dns_plans": { method: "POST", path: "/api/v1/dns-plans" },
+  "get_api_v1_dns_plans_id": { method: "GET", path: "/api/v1/dns-plans/{id}" },
+  "post_api_v1_dns_plans_id_apply": { method: "POST", path: "/api/v1/dns-plans/{id}/apply" },
+  "post_api_v1_dns_plans_id_reverse": { method: "POST", path: "/api/v1/dns-plans/{id}/reverse" },
   "post_api_v1_domain_batches": { method: "POST", path: "/api/v1/domain-batches" },
   "get_api_v1_domains": { method: "GET", path: "/api/v1/domains" },
   "post_api_v1_domains": { method: "POST", path: "/api/v1/domains" },
   "delete_api_v1_domains_id": { method: "DELETE", path: "/api/v1/domains/{id}" },
   "get_api_v1_domains_id": { method: "GET", path: "/api/v1/domains/{id}" },
   "patch_api_v1_domains_id": { method: "PATCH", path: "/api/v1/domains/{id}" },
+  "post_api_v1_domains_id_baselines": { method: "POST", path: "/api/v1/domains/{id}/baselines" },
   "get_api_v1_domains_id_capabilities": { method: "GET", path: "/api/v1/domains/{id}/capabilities" },
   "get_api_v1_domains_id_cloudflare_dcv": { method: "GET", path: "/api/v1/domains/{id}/cloudflare/dcv" },
   "post_api_v1_domains_id_cloudflare_dcv": { method: "POST", path: "/api/v1/domains/{id}/cloudflare/dcv" },
@@ -2376,6 +3530,10 @@ export const endpoints = {
   "get_api_v1_domains_id_dates": { method: "GET", path: "/api/v1/domains/{id}/dates" },
   "put_api_v1_domains_id_dates": { method: "PUT", path: "/api/v1/domains/{id}/dates" },
   "post_api_v1_domains_id_dates_refresh": { method: "POST", path: "/api/v1/domains/{id}/dates/refresh" },
+  "get_api_v1_domains_id_ddns_tokens": { method: "GET", path: "/api/v1/domains/{id}/ddns-tokens" },
+  "post_api_v1_domains_id_ddns_tokens": { method: "POST", path: "/api/v1/domains/{id}/ddns-tokens" },
+  "delete_api_v1_domains_id_ddns_tokens_device": { method: "DELETE", path: "/api/v1/domains/{id}/ddns-tokens/{device}" },
+  "post_api_v1_domains_id_ddns_tokens_device_rotate": { method: "POST", path: "/api/v1/domains/{id}/ddns-tokens/{device}/rotate" },
   "post_api_v1_domains_id_login_links": { method: "POST", path: "/api/v1/domains/{id}/login-links" },
   "get_api_v1_domains_id_provider_aliases": { method: "GET", path: "/api/v1/domains/{id}/provider-aliases" },
   "post_api_v1_domains_id_provider_aliases": { method: "POST", path: "/api/v1/domains/{id}/provider-aliases" },
@@ -2392,8 +3550,17 @@ export const endpoints = {
   "get_api_v1_domains_id_records_record_check": { method: "GET", path: "/api/v1/domains/{id}/records/{record}/check" },
   "put_api_v1_domains_id_records_record_remark": { method: "PUT", path: "/api/v1/domains/{id}/records/{record}/remark" },
   "put_api_v1_domains_id_records_record_status": { method: "PUT", path: "/api/v1/domains/{id}/records/{record}/status" },
+  "get_api_v1_domains_id_snapshots": { method: "GET", path: "/api/v1/domains/{id}/snapshots" },
+  "post_api_v1_domains_id_snapshots": { method: "POST", path: "/api/v1/domains/{id}/snapshots" },
+  "get_api_v1_domains_id_snapshots_diff": { method: "GET", path: "/api/v1/domains/{id}/snapshots/diff" },
+  "post_api_v1_domains_id_snapshots_ignore": { method: "POST", path: "/api/v1/domains/{id}/snapshots/ignore" },
+  "post_api_v1_domains_id_snapshots_policy": { method: "POST", path: "/api/v1/domains/{id}/snapshots/policy" },
   "get_api_v1_domains_id_weights": { method: "GET", path: "/api/v1/domains/{id}/weights" },
   "put_api_v1_domains_id_weights": { method: "PUT", path: "/api/v1/domains/{id}/weights" },
+  "get_api_v1_identity_sources": { method: "GET", path: "/api/v1/identity-sources" },
+  "put_api_v1_identity_sources_kind": { method: "PUT", path: "/api/v1/identity-sources/{kind}" },
+  "post_api_v1_identity_sources_kind_bindings": { method: "POST", path: "/api/v1/identity-sources/{kind}/bindings" },
+  "delete_api_v1_identity_sources_kind_bindings_id": { method: "DELETE", path: "/api/v1/identity-sources/{kind}/bindings/{id}" },
   "get_api_v1_jobs": { method: "GET", path: "/api/v1/jobs" },
   "get_api_v1_jobs_id": { method: "GET", path: "/api/v1/jobs/{id}" },
   "post_api_v1_jobs_id_cancel": { method: "POST", path: "/api/v1/jobs/{id}/cancel" },
@@ -2413,6 +3580,10 @@ export const endpoints = {
   "patch_api_v1_objects_kind_id": { method: "PATCH", path: "/api/v1/objects/{kind}/{id}" },
   "post_api_v1_objects_kind_id_actions_action": { method: "POST", path: "/api/v1/objects/{kind}/{id}/actions/{action}" },
   "get_api_v1_optimizations_quotas": { method: "GET", path: "/api/v1/optimizations/quotas" },
+  "get_api_v1_passkeys": { method: "GET", path: "/api/v1/passkeys" },
+  "post_api_v1_passkeys_register_begin": { method: "POST", path: "/api/v1/passkeys/register/begin" },
+  "post_api_v1_passkeys_register_finish": { method: "POST", path: "/api/v1/passkeys/register/finish" },
+  "post_api_v1_passkeys_id_revoke": { method: "POST", path: "/api/v1/passkeys/{id}/revoke" },
   "get_api_v1_providers": { method: "GET", path: "/api/v1/providers" },
   "post_api_v1_record_batches": { method: "POST", path: "/api/v1/record-batches" },
   "post_api_v1_record_changes_preview": { method: "POST", path: "/api/v1/record-changes/preview" },
@@ -2426,6 +3597,7 @@ export const endpoints = {
   "get_api_v1_tokens": { method: "GET", path: "/api/v1/tokens" },
   "post_api_v1_tokens": { method: "POST", path: "/api/v1/tokens" },
   "delete_api_v1_tokens_id": { method: "DELETE", path: "/api/v1/tokens/{id}" },
+  "get_api_v1_topology": { method: "GET", path: "/api/v1/topology" },
   "get_api_v1_users": { method: "GET", path: "/api/v1/users" },
   "post_api_v1_users": { method: "POST", path: "/api/v1/users" },
   "delete_api_v1_users_id": { method: "DELETE", path: "/api/v1/users/{id}" },
@@ -2433,7 +3605,10 @@ export const endpoints = {
   "get_api_v1_users_id_grants": { method: "GET", path: "/api/v1/users/{id}/grants" },
   "put_api_v1_users_id_grants": { method: "PUT", path: "/api/v1/users/{id}/grants" },
   "post_api_v1_users_id_password": { method: "POST", path: "/api/v1/users/{id}/password" },
+  "get_api_v1_users_id_record_grants_domain": { method: "GET", path: "/api/v1/users/{id}/record-grants/{domain}" },
+  "put_api_v1_users_id_record_grants_domain": { method: "PUT", path: "/api/v1/users/{id}/record-grants/{domain}" },
   "get_cron": { method: "GET", path: "/cron" },
+  "get_ddns_update": { method: "GET", path: "/ddns/update" },
   "get_dmtask_status": { method: "GET", path: "/dmtask/status" },
   "get_health_live": { method: "GET", path: "/health/live" },
   "get_health_ready": { method: "GET", path: "/health/ready" },

@@ -1,0 +1,10 @@
+.certificate-checks .check-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.certificate-checks .card-header {flex-wrap:wrap}
+.certificate-checks .card-header .toolbar-group {width:auto}
+.certificate-checks .card {min-width:0;overflow-wrap:anywhere}
+.certificate-checks .table-scroll {margin-top:14px}
+.certificate-checks .check-digests {min-width:240px;white-space:normal;overflow-wrap:anywhere}
+.certificate-checks summary {cursor:pointer;margin-top:12px}
+.certificate-checks summary:focus-visible {outline:2px solid var(--focus);outline-offset:3px}
+.check-hint {color:var(--sub);margin:8px 0 16px;font-size:13px}
+@media(max-width:960px){.certificate-checks .check-summary {grid-template-columns:minmax(0,1fr);gap:0}}

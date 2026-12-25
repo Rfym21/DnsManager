@@ -140,6 +140,9 @@ func (d CertificateData) jobResult() map[string]any {
 }
 
 func (r *Runner) certificate(ctx context.Context, j store.Job) (any, error) {
+	if err := r.check(ctx, j); err != nil {
+		return nil, err
+	}
 	o, err := r.Store.Object(ctx, j.ResourceID)
 	if err != nil {
 		return nil, err
@@ -304,6 +307,9 @@ func (r *Runner) certificate(ctx context.Context, j store.Job) (any, error) {
 	return d.jobResult(), nil
 }
 func (r *Runner) deployment(ctx context.Context, j store.Job) (any, error) {
+	if err := r.check(ctx, j); err != nil {
+		return nil, err
+	}
 	o, err := r.Store.Object(ctx, j.ResourceID)
 	if err != nil {
 		return nil, err
@@ -459,7 +465,10 @@ func (r *Runner) deployment(ctx context.Context, j store.Job) (any, error) {
 	d.Info = info
 	d.DeployedFingerprint = cert.Fingerprint
 	d.LastRun = time.Now().UTC()
-	if _, err = r.Store.SaveObjectRuntime(ctx, o, j, map[string]any{"info": info, "deployed_fingerprint": d.DeployedFingerprint, "last_run": d.LastRun}, "", nil); err != nil {
+	if _, err = r.Store.SaveObjectRuntime(ctx, o, j, map[string]any{
+		"info": info, "deployed_fingerprint": d.DeployedFingerprint, "last_run": d.LastRun,
+		"deployment_job_id": j.ID, "deployed_certificate_id": d.CertificateID,
+	}, "", nil); err != nil {
 		if errors.Is(err, store.ErrLeaseLost) || errors.Is(err, store.ErrCancelled) {
 			return nil, err
 		}

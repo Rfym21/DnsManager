@@ -190,6 +190,8 @@ func (a *API) resolveDeploymentJob(w http.ResponseWriter, r *http.Request) {
 		state = "succeeded"
 		data["deployed_fingerprint"] = marker.Fingerprint
 		data["last_run"] = now
+		data["deployment_job_id"] = j.ID
+		data["deployed_certificate_id"] = certificateID
 		marker.DeploymentVersion.Save(info)
 	}
 	resolution := map[string]any{"resolution": req.Resolution, "reason": req.Reason, "actor_id": principal(r).User.ID, "job_id": j.ID, "fingerprint": marker.Fingerprint, "resolved_at": now}

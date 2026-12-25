@@ -85,6 +85,7 @@ func catalog(r *registry) {
 	objectSchemas(r)
 	cloudflareSchemas(r)
 	settingsSchemas(r)
+	featureSchemas(r)
 }
 
 func objectSchemas(r *registry) {

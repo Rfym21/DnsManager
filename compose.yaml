@@ -2,6 +2,8 @@ services:
   dnsmgr:
     container_name: dnsmgr
     network_mode: host
+    # Optional DNS plan, Passkey, DDNS, risk and asset settings are read from
+    # .env (see server/.env.example). The PUBLIC_URL below overrides .env.
     env_file:
       - .env
     environment:

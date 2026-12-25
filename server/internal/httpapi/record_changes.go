@@ -103,7 +103,12 @@ func (a *API) previewRecordChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, id := range req.DomainIDs {
-		if !a.authorizeDomain(w, r, id, "dns:write") {
+		access, ok := a.authorizeRecords(w, r, id, "dns:write")
+		if !ok {
+			return
+		}
+		if !access.Can("dns:read") || !access.Allows(req.Name, req.Type, "update") {
+			a.fail(w, r, 403, "forbidden", "无权修改目标主机或记录类型")
 			return
 		}
 	}
@@ -124,7 +129,10 @@ func (a *API) previewRecordChange(w http.ResponseWriter, r *http.Request) {
 			if err == nil {
 				accountProvider, err = a.DNSFactory(account.Provider, account.Config, d.ProviderDomainID, d.ASCIIName)
 				if err == nil {
-					plan.Records, err = planRecordChange(r.Context(), accountProvider, d.ASCIIName, req)
+					accountProvider, err = a.Store.RecordProvider(r.Context(), principal(r), id, accountProvider)
+					if err == nil {
+						plan.Records, err = planRecordChange(r.Context(), accountProvider, d.ASCIIName, req)
+					}
 				}
 			}
 		}

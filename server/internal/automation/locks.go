@@ -25,9 +25,11 @@ func (w *Worker) lockJobResources(ctx context.Context, j store.Job) (func(), err
 		ids = append(ids, payload.DomainIDs...)
 	}
 	if j.Kind == "certificates" {
-		if object, err := w.Store.Object(ctx,j.ResourceID); err == nil {
+		if object, err := w.Store.Object(ctx, j.ResourceID); err == nil {
 			var data CertificateData
-			if json.Unmarshal(object.Data,&data)==nil && data.AccountID!="" { keys=append(keys,"object:"+data.AccountID) }
+			if json.Unmarshal(object.Data, &data) == nil && data.AccountID != "" {
+				keys = append(keys, "object:"+data.AccountID)
+			}
 		}
 		accounts, err := w.Store.Accounts(ctx)
 		if err != nil {
@@ -38,9 +40,11 @@ func (w *Worker) lockJobResources(ctx context.Context, j store.Job) (func(), err
 		}
 	}
 	if j.Kind == "deployments" {
-		if object,err:=w.Store.Object(ctx,j.ResourceID);err==nil {
+		if object, err := w.Store.Object(ctx, j.ResourceID); err == nil {
 			var data DeploymentData
-			if json.Unmarshal(object.Data,&data)==nil {keys=append(keys,"object:"+data.AccountID,"object:"+data.CertificateID)}
+			if json.Unmarshal(object.Data, &data) == nil {
+				keys = append(keys, "object:"+data.AccountID, "object:"+data.CertificateID)
+			}
 		}
 	}
 	for _, id := range ids {
@@ -49,6 +53,13 @@ func (w *Worker) lockJobResources(ctx context.Context, j store.Job) (func(), err
 			return nil, err
 		}
 		keys = append(keys, "dns-account:"+d.AccountID)
+	}
+	if extras := featureLocks[j.Kind]; extras != nil {
+		added, err := extras(w, ctx, j)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, added...)
 	}
 	return w.Store.LockResources(ctx, keys)
 }

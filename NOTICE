@@ -1,0 +1,37 @@
+DnsManager · 许可与第三方声明
+
+公开分发待定。仓库中尚未找到涵盖本项目新增或改写部分的书面授权依据。
+本声明保留已有权利和许可，不为本项目授予新许可。分发前请由权利人确认
+授权范围、署名、对应源码和分发方式，特别是导入器所用的 xlsReader v0.9.12
+（GPL v3 文本）及 MySQL 驱动（MPL 2.0）。详见同目录 THIRD-PARTY-LICENSES.md。
+
+上游 netcccyun/dnsmgr（彩虹 DNS）
+
+项目基于上游功能重构。MCP 字段与说明来源见 server/internal/httpapi/mcp_schema.go
+和 mcp_inputs.json。以下 MIT 声明随上游材料保留，适用范围仅限该授权覆盖的部分。
+两次核对的 LICENSE 文本一致。
+
+https://github.com/netcccyun/dnsmgr/blob/e10581732cf6df4551dd7d2b8bb89225363ab239/LICENSE
+https://github.com/netcccyun/dnsmgr/blob/24c9e1af7c0950a8d225666fcae5c0748397882a/LICENSE
+
+MIT License
+
+Copyright (c) 2024 消失的彩虹海
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

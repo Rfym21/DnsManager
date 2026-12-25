@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -106,7 +107,16 @@ func sqliteProvider(t *testing.T) (*sql.DB, *goose.Provider) {
 func TestSQLiteSchemaUpgradeDowngradeAndReapply(t *testing.T) {
 	db, provider := sqliteProvider(t)
 	ctx := context.Background()
-	for version := int64(1); version <= 7; version++ {
+	files, err := fs.Glob(Files, "*.sql")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("migration files: %v, %v", files, err)
+	}
+	for _, name := range files {
+		prefix, _, _ := strings.Cut(name, "_")
+		version, err := strconv.ParseInt(prefix, 10, 64)
+		if err != nil {
+			t.Fatalf("migration %q: %v", name, err)
+		}
 		if _, err := provider.UpTo(ctx, version); err != nil {
 			t.Fatalf("upgrade to %d: %v", version, err)
 		}

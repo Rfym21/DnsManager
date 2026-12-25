@@ -148,7 +148,7 @@ func TestRequestFieldsComeFromHandlerSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for handler, fields := range map[string][]string{"createUser": {"username", "password", "role"}, "updateUser": {"username", "role", "enabled"}, "recordBatch": {"domain_ids", "records", "operation"}, "writeObject": {"name", "domain_id", "data", "active", "version"}, "cfIngress": {"config", "version", "sync_dns"}, "resolveDeploymentJob": {"resolution", "reason"}} {
+	for handler, fields := range map[string][]string{"createUser": {"username", "password", "role"}, "updateUser": {"username", "role", "enabled"}, "recordBatch": {"domain_ids", "records", "operation", "risk_confirmation"}, "writeObject": {"name", "domain_id", "data", "active", "version"}, "cfIngress": {"config", "version", "sync_dns"}, "resolveDeploymentJob": {"resolution", "reason"}} {
 		properties := source[handler].Request["properties"].(map[string]Schema)
 		if len(properties) != len(fields) {
 			t.Fatalf("source fields differ %s", handler)

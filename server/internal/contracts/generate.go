@@ -108,6 +108,9 @@ func TypeScript(document map[string]any) ([]byte, error) {
 				for _, media := range sortedKeys(content) {
 					bodyType = tsSchema(content[media].(map[string]any)["schema"].(map[string]any))
 				}
+				if body["required"] == false {
+					bodyType += " | undefined"
+				}
 			}
 			out.WriteString("    body: " + bodyType + ";\n    responses: {\n")
 			responses := op["responses"].(map[string]any)
@@ -124,7 +127,7 @@ func TypeScript(document map[string]any) ([]byte, error) {
 			out.WriteString("    };\n  };\n")
 		}
 	}
-	out.WriteString("};\n\nexport type OperationID = keyof Operations;\nexport type RequestBody<K extends OperationID> = Operations[K]['body'];\nexport type Response<K extends OperationID, S extends keyof Operations[K]['responses']> = Operations[K]['responses'][S];\nexport type Success<K extends OperationID> = Operations[K]['responses'][Extract<keyof Operations[K]['responses'], '200' | '201' | '202' | '204' | '302'>];\n\n")
+	out.WriteString("};\n\nexport type OperationID = keyof Operations;\nexport type RequestBody<K extends OperationID> = Operations[K]['body'];\nexport type Response<K extends OperationID, S extends keyof Operations[K]['responses']> = Operations[K]['responses'][S];\nexport type Success<K extends OperationID> = Operations[K]['responses'][Extract<keyof Operations[K]['responses'], '200' | '201' | '202' | '204' | '302' | '303'>];\n\n")
 	out.WriteString("export const endpoints = {\n")
 	for _, path := range sortedKeys(paths) {
 		methods := paths[path].(map[string]any)
@@ -154,6 +157,9 @@ func tsSchema(s map[string]any) string {
 		return "Schemas[" + quote(name) + "]"
 	}
 	if value, ok := s["const"]; ok {
+		if obj, ok := value.(map[string]any); ok && len(obj) == 0 {
+			return "Record<string, never>"
+		}
 		raw, _ := json.Marshal(value)
 		return string(raw)
 	}

@@ -139,6 +139,12 @@ func (a *API) oldID(ctx context.Context, table, id string) string {
 
 func (a *API) legacyDomain(ctx context.Context, d store.Domain) map[string]any {
 	account, _ := a.Store.Account(ctx, d.AccountID)
+	if p, ok := ctx.Value(contextKey{}).(store.Principal); ok {
+		if access, err := a.Store.RecordAccess(ctx, p, d.ID); err != nil || access.Restricted {
+			d.ProviderDomainID, d.Remark, d.Category, account.Remark = "", "", "", ""
+			d.QuickloginEnabled = false
+		}
+	}
 	descriptor, _ := dns.Lookup(account.Provider)
 	return map[string]any{"id": a.oldID(ctx, "domain", d.ID), "aid": a.oldID(ctx, "account", d.AccountID), "name": d.Name, "thirdid": d.ProviderDomainID, "type": account.Provider, "typename": descriptor.Name, "aremark": account.Remark, "remark": d.Remark, "category_name": d.Category, "is_hide": boolInt(d.Hidden), "is_sso": boolInt(d.QuickloginEnabled), "addtime": d.CreatedAt.Format("2006-01-02 15:04:05")}
 }
@@ -157,7 +163,7 @@ func formInt(v url.Values, key string, fallback int) int {
 }
 
 func (a *API) legacyDomains(w http.ResponseWriter, r *http.Request) {
-	items, err := a.Store.Domains(r.Context(), principal(r))
+	items, err := a.Store.RecordDomains(r.Context(), principal(r))
 	if err != nil {
 		legacyReply(w, 200, -1, "读取域名失败")
 		return
@@ -228,8 +234,8 @@ func (a *API) legacyProvider(w http.ResponseWriter, r *http.Request, write bool)
 	if write {
 		action = "dns:write"
 	}
-	allowed, err := a.Store.CanDomain(r.Context(), principal(r), id, action)
-	if err != nil || !allowed {
+	access, err := a.Store.RecordAccess(r.Context(), principal(r), id)
+	if err != nil || !access.Can(action) {
 		legacyReply(w, 200, -1, "无权限")
 		return store.Domain{}, nil, false
 	}
@@ -247,6 +253,15 @@ func (a *API) legacyProvider(w http.ResponseWriter, r *http.Request, write bool)
 	if err != nil {
 		legacyReply(w, 200, -1, "DNS账户类型不存在或已失效")
 		return d, nil, false
+	}
+	if access.Restricted {
+		p, err = a.Store.RecordProvider(r.Context(), principal(r), id, p)
+		if err != nil {
+			legacyReply(w, 200, -1, "无权限")
+			return d, nil, false
+		}
+		// Keep the provider identity for internal risk checks only.
+		d.QuickloginEnabled = false
 	}
 	return d, p, true
 }
@@ -456,15 +471,27 @@ func (a *API) legacyBatch(w http.ResponseWriter, r *http.Request, d store.Domain
 		return
 	}
 	action := r.PostForm.Get("action")
+	op := map[string]string{"open": "enable", "pause": "disable", "delete": "delete", "group": "group", "remark": "remark"}[action]
+	if op == "" {
+		legacyReply(w, 200, -1, "参数不能为空")
+		return
+	}
+	ids := make([]string, len(records))
+	for i, row := range records {
+		ids[i] = row.ID
+	}
+	value := r.PostForm.Get("remark")
+	if action == "group" {
+		value = r.PostForm.Get("groupid")
+	}
+	if !a.guardDirectBatch(w, r, d, ids, op, value, r.PostForm.Get("risk_confirmation")) {
+		return
+	}
 	if action == "group" {
 		group, ok := p.(dns.GroupProvider)
 		if !ok {
 			legacyReply(w, 200, -1, "该DNS类型不支持分组")
 			return
-		}
-		ids := []string{}
-		for _, rr := range records {
-			ids = append(ids, rr.ID)
 		}
 		if err := group.SetGroup(r.Context(), ids, r.PostForm.Get("groupid")); err != nil {
 			legacyReply(w, 200, -1, "修改分组失败，"+safeProviderMessage(err))

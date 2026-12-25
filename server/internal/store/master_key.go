@@ -19,22 +19,24 @@ const MasterKeySetting = "internal:master_key"
 // ApplicationTables lists all tables covered by initialization and backup,
 // including historical compatibility tables.
 func ApplicationTables() []string {
-	return []string{
+	return appendFeatureTables([]string{
 		"users", "domain_grants", "sessions", "api_tokens", "provider_accounts", "domains",
 		"objects", "jobs", "job_events", "audit_events", "settings", "login_attempts",
 		"owner_registry", "migration_imports", "job_items", "worker_heartbeats",
 		"notification_outbox", "login_tickets", "object_schedule_state", "legacy_identities",
 		"legacy_resources", "migration_manifests", "legacy_id_map", "legacy_api_credentials",
 		"migration_archives", "business_events", "dns_challenge_intents", "goose_db_version",
-	}
+	})
 }
 
 // Keep the scopes in one place for first startup, archive capture and restore.
 // Each scope consists of a prefix followed by the row's identifying columns.
-var encryptedTables = map[string]struct {
+type encryptedTable struct {
 	ids    []string
 	fields map[string]string
-}{
+}
+
+var encryptedTables = map[string]encryptedTable{
 	"users":                  {[]string{"id"}, map[string]string{"totp_secret": "totp"}},
 	"provider_accounts":      {[]string{"id"}, map[string]string{"config_ciphertext": "account"}},
 	"objects":                {[]string{"id"}, map[string]string{"data_ciphertext": "object"}},

@@ -89,6 +89,13 @@ func (r *Runner) notificationChannels(ctx context.Context, raw json.RawMessage) 
 	}
 	return ids, nil
 }
+func (r *Runner) notificationCurrent(ctx context.Context, m notifications.Message) (bool, error) {
+	if handled, current, err := r.historyNotificationCurrent(ctx, m); handled {
+		return current, err
+	}
+	return r.checkNotificationCurrent(ctx, m)
+}
+
 func (r *Runner) DeliverNotifications(ctx context.Context) error {
 	for n := 0; n < 20; n++ {
 		o, err := r.Store.ClaimNotification(ctx)
@@ -113,6 +120,15 @@ func (r *Runner) DeliverNotifications(ctx context.Context) error {
 				err = errors.New("invalid notification payload")
 			} else if !object.Active {
 				err = errors.New("notification channel disabled")
+			} else if current, checkErr := r.notificationCurrent(ctx, m); checkErr != nil {
+				err = checkErr
+			} else if !current {
+				// This alert is obsolete. Suppress delivery without retrying it.
+				release()
+				if e := r.Store.FinishNotification(ctx, o, "failed", 0); e != nil {
+					return e
+				}
+				continue
 			} else {
 				client, e := r.Store.HTTPClient(ctx, c.Config, 20*time.Second)
 				if e != nil {

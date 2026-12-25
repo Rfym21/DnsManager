@@ -10,6 +10,12 @@ API 契约为 [server/openapi.json](server/openapi.json)（OpenAPI 3.1），前�
 
 107 项业务功能、此前 19 组差距的补齐结果和验证依据见 [与彩虹 DNS 全量功能对照](docs/full-feature-comparison.md)；近期增量实现与验收记录见 [上游功能核对与验收](docs/upstream-parity.md)。
 
+M0–M7 的范围见 [开发计划](docs/development-plan.md)。[隔离验收与回退](docs/acceptance.md) 列出了实测结果、限制和停用步骤。生产启用前请核对 [平台能力矩阵](docs/platform-matrix.md)、[验证依据](docs/platform-evidence.md) 和 [分发许可待办](docs/distribution.md)。
+
+- DNS 运维可查阅 [跨云计划](docs/dns-plans.md)、[批量风险](docs/batch-risk.md)、[区域快照](docs/zoneplan.md)、[历史告警](docs/history.md)、[解析拓扑](docs/topology.md) 和 [集群同步](docs/cluster-sync.md)。
+- 身份与权限可查阅 [记录授权](docs/record-grants.md)、[DDNS 设备](docs/ddns.md)、[外部身份源](docs/identity-sources.md) 和 [通行密钥](docs/passkeys.md)。
+- 证书与资产可查阅 [证书核验](docs/certificate-checks.md)、[证书工作流](docs/certificate-workflows.md) 和 [域名资产](docs/assets.md)。
+
 ## 功能
 
 - 多用户与逐域名读写权限、TOTP、可配置登录验证码、临时域名登录链接、Scoped PAT 和 CSRF。
@@ -192,4 +198,6 @@ docker compose run --rm --no-deps dnsmgr backup --archive /data/backup.enc --go-
 | `compose.yaml` | 单容器构建与运行配置 |
 | `deploy/checks/` | 使用临时数据库与本地Webhook的容器验收脚本 |
 
-许可证沿用仓库 [LICENSE](LICENSE)。
+## 许可与分发
+
+**公开分发待定。** 本项目的授权范围与对应源码提供方式待权利人书面确认。上游 MIT 声明见 [NOTICE](NOTICE)，依赖许可见 [第三方声明](THIRD-PARTY-LICENSES.md)。这些文本保留各自适用范围内的授权。

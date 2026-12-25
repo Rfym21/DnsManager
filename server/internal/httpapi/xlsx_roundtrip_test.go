@@ -139,7 +139,14 @@ func TestExcelRoundTripThroughBatch(t *testing.T) {
 			valid = append(valid, item.Record)
 		}
 	}
-	queued := requestAPI(a, "POST", "/api/v1/record-batches", cookie, csrf, map[string]any{"domain_ids": []string{domains["huawei"].ID}, "operation": "create", "records": valid})
+	batch := map[string]any{"domain_ids": []string{domains["huawei"].ID}, "operation": "create", "records": valid}
+	review := requestAPI(a, "POST", "/api/v1/record-batches", cookie, csrf, batch)
+	var challenge BatchRiskChallenge
+	if review.Code != 422 || json.Unmarshal(review.Body.Bytes(), &challenge) != nil || challenge.Risk.Confirmation == "" {
+		t.Fatal("MX import was not challenged", review.Code, review.Body.String())
+	}
+	batch["risk_confirmation"] = challenge.Risk.Confirmation
+	queued := requestAPI(a, "POST", "/api/v1/record-batches", cookie, csrf, batch)
 	if queued.Code != http.StatusAccepted {
 		t.Fatal(queued.Code, queued.Body.String())
 	}

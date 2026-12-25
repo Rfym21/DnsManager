@@ -131,6 +131,9 @@ func (t mcpTool) schema() map[string]any {
 	}
 	sort.Strings(actions)
 	conditions := t.enrichSchema(properties)
+	if t.name == "record_manage" {
+		properties["risk_confirmation"] = map[string]string{"type": "string", "description": "高风险批次须先向用户展示 batch_risk 的影响与原因，用户明确同意后才可用原参数和 batch_risk.confirmation 重试。"}
+	}
 	properties["action"] = map[string]any{"type": "string", "enum": actions}
 	required := []string{}
 	if len(actions) > 1 {

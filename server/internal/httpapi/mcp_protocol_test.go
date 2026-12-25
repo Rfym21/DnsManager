@@ -73,6 +73,14 @@ type mcpWeightFixture struct {
 	options    dns.ListOptions
 }
 
+func (p *mcpWeightFixture) ListRecords(context.Context, dns.ListOptions) (dns.RecordPage, error) {
+	rows := []dns.Record{
+		{ID: "a", Name: "www", Type: "A", Line: "default", Value: "192.0.2.10"},
+		{ID: "b", Name: "www", Type: "A", Line: "default", Value: "192.0.2.11"},
+		{ID: "alias", Name: "www", Type: "CNAME", Line: "default", Value: "target.test"},
+	}
+	return dns.RecordPage{Rows: rows, Total: len(rows)}, nil
+}
 func (p *mcpWeightFixture) WeightGroups(_ context.Context, options dns.ListOptions) ([]dns.WeightGroup, int, error) {
 	p.options = options
 	return []dns.WeightGroup{{Name: "www", Type: "A", Line: "default"}}, 1, nil

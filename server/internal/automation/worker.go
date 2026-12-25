@@ -178,12 +178,10 @@ func (w *Worker) execute(parent context.Context, j store.Job) {
 	if !ok {
 		err = errors.New("no executor registered for job kind")
 	} else {
-		p, e := (&Runner{Store: w.Store}).principal(ctx, j)
-		if e != nil {
-			err = e
-		} else if j.Kind != "record_batch" && (!p.Admin() || !p.AllowsScope("admin")) {
-			err = store.ErrForbidden
-		} else {
+		// Use the same authorization before locking and during execution. In
+		// particular, a read-only plan has no target write requirement.
+		runner := &Runner{Store: w.Store}
+		if err = runner.authorizeExecution(ctx, j); err == nil {
 			var release func()
 			release, err = w.lockJobResources(ctx, j)
 			if errors.Is(err, store.ErrResourceBusy) {

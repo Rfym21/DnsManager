@@ -30,6 +30,7 @@ type Principal struct {
 	User        User
 	DomainID    string
 	SessionHash string
+	PasskeyID   string
 	CSRF        string
 	Scopes      []string
 	Token       bool
@@ -106,10 +107,18 @@ func (s *Store) Install(ctx context.Context, username, password string) (User, e
 }
 
 func (s *Store) User(ctx context.Context, id string) (User, error) {
-	return scanUser(s.DB.QueryRowContext(ctx, "SELECT "+userColumns+" FROM users WHERE id=?", id))
+	u, err := scanUser(s.DB.QueryRowContext(ctx, "SELECT "+userColumns+" FROM users WHERE id=?", id))
+	if err == nil && u.Federated() {
+		err = s.checkExternalIdentity(ctx, &u)
+	}
+	return u, err
 }
 func (s *Store) UserByName(ctx context.Context, name string) (User, error) {
-	return scanUser(s.DB.QueryRowContext(ctx, "SELECT "+userColumns+" FROM users WHERE LOWER(username)=LOWER(?)", name))
+	u, err := scanUser(s.DB.QueryRowContext(ctx, "SELECT "+userColumns+" FROM users WHERE LOWER(username)=LOWER(?)", name))
+	if err == nil && u.Federated() {
+		err = s.checkExternalIdentity(ctx, &u)
+	}
+	return u, err
 }
 
 func (s *Store) CreateSession(ctx context.Context, u User, domainID string, ttl time.Duration) (string, string, error) {
@@ -129,7 +138,7 @@ func (s *Store) Session(ctx context.Context, token string) (Principal, error) {
 	var p Principal
 	var domain sql.NullString
 	p.SessionHash = cryptobox.Hash(token)
-	err := s.DB.QueryRowContext(ctx, "SELECT user_id,domain_id,csrf_token FROM sessions WHERE token_hash=? AND expires_at>UTC_TIMESTAMP(6)", p.SessionHash).Scan(&p.User.ID, &domain, &p.CSRF)
+	err := s.DB.QueryRowContext(ctx, "SELECT s.user_id,s.domain_id,s.csrf_token,COALESCE(k.passkey_id,'') FROM sessions s LEFT JOIN passkey_sessions k ON k.token_hash=s.token_hash WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP(6)", p.SessionHash).Scan(&p.User.ID, &domain, &p.CSRF, &p.PasskeyID)
 	if err != nil {
 		return p, err
 	}
@@ -178,17 +187,17 @@ func (s *Store) Token(ctx context.Context, token string) (Principal, error) {
 }
 
 func (s *Store) CanDomain(ctx context.Context, p Principal, domain, action string) (bool, error) {
-	if p.DomainID != "" {
-		return p.DomainID == domain && (action == "dns:read" || action == "dns:write"), nil
+	if p.DomainID != "" && (p.DomainID != domain || (action != "dns:read" && action != "dns:write")) {
+		return false, nil
 	}
 	if !p.AllowsScope(action) {
 		return false, nil
 	}
-	if p.Admin() {
+	if p.User.Role == "admin" {
 		return true, nil
 	}
 	var permissions []byte
-	err := s.DB.QueryRowContext(ctx, "SELECT permissions FROM domain_grants WHERE user_id=? AND domain_id=?", p.User.ID, domain).Scan(&permissions)
+	err := s.DB.QueryRowContext(ctx, "SELECT permissions FROM domain_grants g WHERE g.user_id=? AND g.domain_id=? AND NOT EXISTS (SELECT 1 FROM record_grants r WHERE r.user_id=g.user_id AND r.domain_id=g.domain_id)", p.User.ID, domain).Scan(&permissions)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

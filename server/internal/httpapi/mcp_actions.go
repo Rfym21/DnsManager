@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -447,10 +448,10 @@ func (a *API) mcpRecordChange(r *http.Request, tool mcpTool, args map[string]any
 	if domain == "" || name == "" || kind == "" || value == "" {
 		return nil, fmt.Errorf("domain_id, name, type, value required")
 	}
-	if ok, err := a.Store.CanDomain(r.Context(), principal(r), domain, "dns:read"); err != nil || !ok {
+	if ok, err := a.Store.CanRecord(r.Context(), principal(r), domain, name, kind, "read"); err != nil || !ok {
 		return nil, fmt.Errorf("domain read permission required")
 	}
-	if ok, err := a.Store.CanDomain(r.Context(), principal(r), domain, "dns:write"); err != nil || !ok {
+	if ok, err := a.Store.CanRecord(r.Context(), principal(r), domain, name, kind, "update"); err != nil || !ok {
 		return nil, fmt.Errorf("domain write permission required")
 	}
 	d, err := a.Store.Domain(r.Context(), domain)
@@ -464,6 +465,10 @@ func (a *API) mcpRecordChange(r *http.Request, tool mcpTool, args map[string]any
 	provider, err := a.DNSFactory(account.Provider, account.Config, d.ProviderDomainID, d.ASCIIName)
 	if err != nil {
 		return nil, fmt.Errorf("invalid provider")
+	}
+	provider, err = a.Store.RecordProvider(r.Context(), principal(r), domain, provider)
+	if err != nil {
+		return nil, fmt.Errorf("record permission required")
 	}
 	req := recordChangeRequest{Name: name, Type: strings.ToUpper(kind), Value: value}
 	if ttl, ok := args["ttl"]; ok {
@@ -483,7 +488,7 @@ func (a *API) mcpRecordChange(r *http.Request, tool mcpTool, args map[string]any
 	if err != nil {
 		return nil, err
 	}
-	return a.callTool(r, tool, map[string]any{"action": "batch_edit", "domain_ids": []string{domain}, "records": records})
+	return a.callTool(r, tool, map[string]any{"action": "batch_edit", "domain_ids": []string{domain}, "records": records, "risk_confirmation": args["risk_confirmation"]})
 }
 
 func (a *API) mcpCleanLogs(r *http.Request, args map[string]any) (any, error) {
@@ -632,35 +637,17 @@ func (a *API) mcpWeights(r *http.Request, tool mcpTool, args map[string]any) (an
 	if enabled && (len(weights) == 0 || len(weights) > 200) {
 		return nil, fmt.Errorf("weights requires 1–200 records")
 	}
+	individual := make(map[string]int, len(weights))
 	ids := make([]string, 0, len(weights))
 	for id, v := range weights {
 		n, err := strconv.Atoi(fmt.Sprint(v))
 		if strings.TrimSpace(id) == "" || err != nil || n < 0 || n > 100 {
 			return nil, fmt.Errorf("invalid record id or weight (0–100)")
 		}
-		weights[id] = n
+		individual[id] = n
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	if !strings.EqualFold(typ, "CNAME") || !enabled {
-		result, err := a.callTool(r, tool, map[string]any{"action": "weight_status", "domain_id": domain, "name": name, "type": typ, "line": line, "enabled": enabled})
-		if err != nil || !enabled || result.(map[string]any)["isError"] == true {
-			return result, err
-		}
-	}
-	results := make([]any, 0, len(ids))
-	failed := false
-	for _, id := range ids {
-		if err := r.Context().Err(); err != nil {
-			return nil, err
-		}
-		result, err := a.callTool(r, tool, map[string]any{"action": "weight_update", "domain_id": domain, "record_id": id, "weight": weights[id]})
-		if err != nil {
-			return nil, err
-		}
-		response := result.(map[string]any)
-		failed = failed || response["isError"] == true
-		results = append(results, map[string]any{"record_id": id, "result": response["structuredContent"]})
-	}
-	return toolResult(map[string]any{"items": results}, failed), nil
+	r = r.WithContext(context.WithValue(r.Context(), mcpWeightKey{}, mcpWeightMap{IDs: ids, Weights: individual}))
+	return a.callTool(r, tool, map[string]any{"action": "weight_status", "domain_id": domain, "name": name, "type": typ, "line": line, "enabled": enabled})
 }

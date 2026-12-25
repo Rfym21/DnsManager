@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/dns-manager/dnsmgr/server/internal/automation"
 	"github.com/dns-manager/dnsmgr/server/internal/providers/dns"
 	"github.com/dns-manager/dnsmgr/server/internal/store"
 )
@@ -23,11 +24,24 @@ func (a *API) recoveryJob(w http.ResponseWriter, r *http.Request) (store.Job, fu
 		a.fail(w, r, 403, "forbidden", "没有任务恢复权限")
 		return j, nil, false
 	}
-	if j.Kind != "record_batch" && (!p.Admin() || !p.AllowsScope("admin")) {
+	switch j.Kind {
+	case "certificate_check", "dns_snapshot", "cluster_scan", "dns_plan_preview":
+		a.fail(w, r, 422, "retry_unavailable", "请从原功能页面重新发起采集或核验")
+		return j, nil, false
+	}
+	if j.Kind != "record_batch" && j.Kind != "dns_plan_apply" && (!p.Admin() || !p.AllowsScope("admin")) {
 		a.fail(w, r, 403, "forbidden", "此任务需管理员恢复")
 		return j, nil, false
 	}
 	keys := []string{"job:" + j.ID}
+	if j.Kind == "dns_plan_apply" {
+		locks, err := automation.DNSPlanRecoveryLocks(r.Context(), a.Store, p, j)
+		if err != nil {
+			a.planRecoveryError(w, r, err)
+			return j, nil, false
+		}
+		keys = append(keys, locks...)
+	}
 	if j.ResourceID != "" {
 		keys = append(keys, "object:"+j.ResourceID)
 	}
@@ -39,7 +53,12 @@ func (a *API) recoveryJob(w http.ResponseWriter, r *http.Request) (store.Job, fu
 		payload.DomainIDs = append(payload.DomainIDs, j.DomainID)
 	}
 	for _, id := range payload.DomainIDs {
-		if !a.authorizeDomain(w, r, id, "dns:write") {
+		if j.Kind == "record_batch" {
+			if ok, err := a.Store.CanRecordBatch(r.Context(), p, j, id, "dns:write"); err != nil || !ok {
+				a.internal(w, r, store.ErrForbidden)
+				return j, nil, false
+			}
+		} else if !a.authorizeDomain(w, r, id, "dns:write") {
 			return j, nil, false
 		}
 		d, err := a.Store.Domain(r.Context(), id)
@@ -60,6 +79,11 @@ func (a *API) recoveryJob(w http.ResponseWriter, r *http.Request) (store.Job, fu
 		a.internal(w, r, err)
 		return j, nil, false
 	}
+	if j.Kind == "dns_plan_apply" && !a.canJob(r.Context(), p, j) {
+		release()
+		a.internal(w, r, store.ErrForbidden)
+		return j, nil, false
+	}
 	if j.State != "failed" && j.State != "partial" && j.State != "unknown" {
 		release()
 		a.fail(w, r, 409, "not_recoverable", "任务当前状态不能恢复")
@@ -68,12 +92,30 @@ func (a *API) recoveryJob(w http.ResponseWriter, r *http.Request) (store.Job, fu
 	return j, release, true
 }
 
+func (a *API) planRecoveryError(w http.ResponseWriter, r *http.Request, err error) {
+	var problem *automation.DNSPlanError
+	if errors.As(err, &problem) {
+		a.fail(w, r, problem.Status, problem.Code, problem.Message)
+		return
+	}
+	a.internal(w, r, err)
+}
+
 func (a *API) reconcileJob(w http.ResponseWriter, r *http.Request) {
 	j, release, ok := a.recoveryJob(w, r)
 	if !ok {
 		return
 	}
 	defer release()
+	if j.Kind == "dns_plan_apply" {
+		runner := automation.Runner{Store: a.Store, DNSFactory: a.DNSFactory}
+		if err := runner.ReconcileDNSPlan(r.Context(), principal(r), j); err != nil {
+			a.planRecoveryError(w, r, err)
+			return
+		}
+		a.job(w, r)
+		return
+	}
 	if j.Kind != "record_batch" && j.Kind != "schedules" && j.Kind != "monitors" && j.Kind != "optimizations" {
 		a.fail(w, r, 422, "reconcile_unavailable", "此任务请使用已有检查点重试；DNS验证结果会在恢复时核对")
 		return
@@ -91,6 +133,16 @@ func (a *API) retryJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer release()
+	if workflowChildJob(j) {
+		a.fail(w, r, 422, "workflow_retry_unavailable", "流程子任务必须从证书工作流恢复")
+		return
+	}
+	if j.Kind == "dns_plan_apply" {
+		if err := automation.ValidateDNSPlanRetry(r.Context(), a.Store, principal(r), j); err != nil {
+			a.planRecoveryError(w, r, err)
+			return
+		}
+	}
 	if j.Kind == "deployments" {
 		unlock, err := a.Store.LockResources(r.Context(), []string{"job-submit:" + j.ResourceID})
 		if err != nil {
@@ -223,6 +275,10 @@ func (a *API) reconcileBatch(ctx context.Context, j store.Job) error {
 	if err != nil {
 		return err
 	}
+	owner, err := a.Store.User(ctx, j.OwnerID)
+	if err != nil || !owner.Enabled {
+		return store.ErrForbidden
+	}
 	providers := map[string]dns.Provider{}
 	for _, item := range items {
 		if item.State != "running" && item.State != "unknown" {
@@ -253,6 +309,21 @@ func (a *API) reconcileBatch(ctx context.Context, j store.Job) error {
 		observed, confirmed, e := dns.ObserveMutation(ctx, p, payload.Operation, record)
 		if e != nil {
 			return e
+		}
+		// Reconcile the real ID before filtering. Hiding an existing record as
+		// not found must never be mistaken for a confirmed deletion.
+		actor := store.Principal{User: owner}
+		if ok, err := a.Store.CanRecordBatch(ctx, actor, j, id, "dns:write"); err != nil || !ok {
+			return store.ErrForbidden
+		}
+		if observed.Name != "" {
+			access, err := a.Store.RecordAccess(ctx, actor, id)
+			if err != nil || !access.Allows(observed.Name, observed.Type, "read") {
+				return store.ErrForbidden
+			}
+			if access.Restricted {
+				observed.Metadata = nil
+			}
 		}
 		state := "unknown"
 		if confirmed {

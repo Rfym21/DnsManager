@@ -26,7 +26,7 @@ type awsSet struct {
 type awsList struct {
 	XMLName        xml.Name `xml:"ListResourceRecordSetsResponse"`
 	Sets           []awsSet `xml:"ResourceRecordSets>ResourceRecordSet"`
-	Truncated      bool     `xml:"IsTruncated"`
+	Truncated      *bool    `xml:"IsTruncated"`
 	NextName       string   `xml:"NextRecordName"`
 	NextType       string   `xml:"NextRecordType"`
 	NextIdentifier string   `xml:"NextRecordIdentifier"`
@@ -161,9 +161,13 @@ func (a *route53) CreateDomain(ctx context.Context, name string) (Domain, error)
 	return Domain{ID: strings.TrimPrefix(out.Zone.ID, "/hostedzone/"), Name: strings.TrimSuffix(out.Zone.Name, ".")}, nil
 }
 func (a *route53) sets(ctx context.Context) ([]awsSet, error) {
+	return a.readSets(ctx, false)
+}
+
+func (a *route53) readSets(ctx context.Context, strict bool) ([]awsSet, error) {
 	rows := []awsSet{}
 	q := url.Values{"maxitems": {"300"}}
-	last := ""
+	seen := make(map[string]bool)
 	for page := 0; page < 1000; page++ {
 		raw, err := a.request(ctx, "GET", "/hostedzone/"+pathID(a.zoneID())+"/rrset", q, nil)
 		if err != nil {
@@ -173,15 +177,19 @@ func (a *route53) sets(ctx context.Context) ([]awsSet, error) {
 		if err = xml.Unmarshal(raw, &list); err != nil {
 			return nil, err
 		}
+		if strict && (list.Truncated == nil || len(list.Sets) == 0) {
+			// A Route 53 hosted zone always has SOA and NS records.
+			return nil, errors.New("incomplete AWS record page")
+		}
 		rows = append(rows, list.Sets...)
-		if !list.Truncated {
+		if list.Truncated == nil || !*list.Truncated {
 			return rows, nil
 		}
 		cursor := list.NextName + "|" + list.NextType + "|" + list.NextIdentifier
-		if list.NextName == "" || cursor == last {
+		if list.NextName == "" || seen[cursor] {
 			return nil, errors.New("AWS record pagination did not advance")
 		}
-		last = cursor
+		seen[cursor] = true
 		q = url.Values{"maxitems": {"300"}, "name": {list.NextName}, "type": {list.NextType}}
 		if list.NextIdentifier != "" {
 			q.Set("identifier", list.NextIdentifier)

@@ -17,7 +17,7 @@ import (
 
 func (a *API) enrollTOTP(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
-	if p.Token || p.DomainID != "" {
+	if p.Token || p.DomainID != "" || p.User.Federated() {
 		a.fail(w, r, 403, "forbidden", "此身份不能设置动态口令")
 		return
 	}
@@ -44,7 +44,7 @@ func (a *API) enrollTOTP(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) confirmTOTP(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
-	if p.Token || p.DomainID != "" {
+	if p.Token || p.DomainID != "" || p.User.Federated() {
 		a.fail(w, r, 403, "forbidden", "此身份不能设置动态口令")
 		return
 	}
@@ -91,7 +91,7 @@ func (a *API) confirmTOTP(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) disableTOTP(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
-	if p.Token || p.DomainID != "" {
+	if p.Token || p.DomainID != "" || p.User.Federated() {
 		a.fail(w, r, 403, "forbidden", "此身份不能设置动态口令")
 		return
 	}

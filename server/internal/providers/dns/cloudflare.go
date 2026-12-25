@@ -121,6 +121,10 @@ func (c *cloudflare) recordPath(id string) string {
 	return path
 }
 func (c *cloudflare) ListRecords(ctx context.Context, o ListOptions) (RecordPage, error) {
+	return c.listRecords(ctx, o, false)
+}
+
+func (c *cloudflare) listRecords(ctx context.Context, o ListOptions, strict bool) (RecordPage, error) {
 	o = normalizedOptions(o)
 	q := url.Values{"page": {strconv.Itoa(o.Page)}, "per_page": {strconv.Itoa(o.PageSize)}}
 	if o.Keyword != "" {
@@ -150,6 +154,12 @@ func (c *cloudflare) ListRecords(ctx context.Context, o ListOptions) (RecordPage
 	res, err := c.request(ctx, "GET", c.recordPath(""), q, nil)
 	if err != nil {
 		return RecordPage{}, err
+	}
+	if strict {
+		info := obj(res, "result_info")
+		if !hasPageData(res, "result", info, "total_count") || info["page"] != nil && integer(info, "page") != o.Page || info["count"] != nil && integer(info, "count") != len(arr(res, "result")) {
+			return RecordPage{}, responseError(c.kind, 200, false, "incomplete Cloudflare record page")
+		}
 	}
 	rows := []Record{}
 	for _, r := range arr(res, "result") {

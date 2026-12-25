@@ -91,6 +91,22 @@ func (a *API) canJob(ctx context.Context, p store.Principal, j store.Job) bool {
 	if p.DomainID != "" && j.DomainID != p.DomainID {
 		return false
 	}
+	if (!p.Admin() || p.Token) && workflowChildJob(j) {
+		return false
+	}
+	// Task history, logs, streams and cancellation share the feature's access rules.
+	switch j.Kind {
+	case "dns_plan_preview", "dns_plan_apply":
+		return automation.CanDNSPlanJob(ctx, a.Store, p, j)
+	case "dns_snapshot", "cluster_scan":
+		if !p.Admin() || p.Token {
+			return false
+		}
+	case "certificate_check":
+		if !p.Admin() || !p.AllowsScope("admin") {
+			return false
+		}
+	}
 	ids := []string{}
 	if j.DomainID != "" {
 		ids = append(ids, j.DomainID)
@@ -99,7 +115,7 @@ func (a *API) canJob(ctx context.Context, p store.Principal, j store.Job) bool {
 		var payload struct {
 			DomainIDs []string `json:"domain_ids"`
 		}
-		if json.Unmarshal(j.Payload, &payload) != nil {
+		if json.Unmarshal(j.Payload, &payload) != nil || len(payload.DomainIDs) == 0 {
 			return false
 		}
 		ids = append(ids, payload.DomainIDs...)
@@ -107,13 +123,30 @@ func (a *API) canJob(ctx context.Context, p store.Principal, j store.Job) bool {
 		return false
 	}
 	for _, id := range ids {
-		allowed, err := a.Store.CanDomain(ctx, p, id, "dns:read")
+		var allowed bool
+		var err error
+		if j.Kind == "record_batch" {
+			allowed, err = a.Store.CanRecordBatch(ctx, p, j, id, "dns:read")
+		} else {
+			allowed, err = a.Store.CanDomain(ctx, p, id, "dns:read")
+		}
 		if err != nil || !allowed {
 			return false
 		}
 	}
 	return true
 }
+
+func workflowChildJob(j store.Job) bool {
+	if j.Kind != "certificates" && j.Kind != "deployments" {
+		return false
+	}
+	var payload struct {
+		RunID string `json:"workflow_run_id"`
+	}
+	return json.Unmarshal(j.Payload, &payload) == nil && payload.RunID != ""
+}
+
 func (a *API) authorizedJob(w http.ResponseWriter, r *http.Request) (store.Job, bool) {
 	j, err := a.Store.Job(r.Context(), chi.URLParam(r, "id"))
 	if err != nil {
@@ -125,7 +158,7 @@ func (a *API) authorizedJob(w http.ResponseWriter, r *http.Request) (store.Job, 
 		a.fail(w, r, 403, "forbidden", "没有此任务的权限")
 		return j, false
 	}
-	if j.DomainID != "" && !a.authorizeDomain(w, r, j.DomainID, "dns:read") {
+	if j.Kind != "record_batch" && j.DomainID != "" && !a.authorizeDomain(w, r, j.DomainID, "dns:read") {
 		return j, false
 	}
 	if p.DomainID != "" && j.DomainID != p.DomainID {
@@ -229,7 +262,7 @@ func (a *API) jobEvents(w http.ResponseWriter, r *http.Request) {
 		if err != nil || !a.canJob(r.Context(), p, current) {
 			return
 		}
-		if current.DomainID != "" {
+		if current.Kind != "record_batch" && current.DomainID != "" {
 			allowed, err := a.Store.CanDomain(r.Context(), p, current.DomainID, "dns:read")
 			if err != nil || !allowed {
 				return
@@ -274,9 +307,10 @@ func (a *API) jobEvents(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) recordBatch(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		DomainIDs []string     `json:"domain_ids"`
-		Records   []dns.Record `json:"records"`
-		Operation string       `json:"operation"`
+		DomainIDs        []string     `json:"domain_ids"`
+		Records          []dns.Record `json:"records"`
+		Operation        string       `json:"operation"`
+		RiskConfirmation string       `json:"risk_confirmation,omitempty"`
 	}
 	if !a.decode(w, r, &req) {
 		return
@@ -291,63 +325,7 @@ func (a *API) recordBatch(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, 400, "invalid_operation", "批量操作不正确")
 		return
 	}
-	for _, id := range req.DomainIDs {
-		if req.Operation != "create" && len(req.DomainIDs) != 1 {
-			a.fail(w, r, 400, "invalid_batch", "记录 ID 属于单一域名，更新或删除时只能选择一个域名")
-			return
-		}
-		for _, record := range req.Records {
-			if req.Operation != "create" && record.ID == "" {
-				a.fail(w, r, 400, "invalid_batch", "更新、删除与状态操作需要平台记录 ID")
-				return
-			}
-		}
-		if !a.authorizeDomain(w, r, id, "dns:write") {
-			return
-		}
-		if req.Operation == "create" || req.Operation == "update" {
-			domain, err := a.Store.Domain(r.Context(), id)
-			if err != nil {
-				a.internal(w, r, err)
-				return
-			}
-			account, err := a.Store.Account(r.Context(), domain.AccountID)
-			if err != nil {
-				a.internal(w, r, err)
-				return
-			}
-			descriptor, _ := dns.Lookup(account.Provider)
-			for _, record := range req.Records {
-				if err := dns.ValidateProviderRecord(record, domain.ASCIIName, descriptor.Capabilities); err != nil {
-					a.fail(w, r, 400, "invalid_batch", err.Error())
-					return
-				}
-			}
-		}
-	}
-	if principal(r).DomainID != "" && len(req.DomainIDs) != 1 {
-		a.fail(w, r, 403, "forbidden", "域名会话不能操作跨域名批次")
-		return
-	}
-	b, _ := json.Marshal(req)
-	key := r.Header.Get("Idempotency-Key")
-	if len(key) > 128 {
-		a.fail(w, r, 400, "invalid_key", "幂等键过长")
-		return
-	}
-	if key != "" {
-		key = principal(r).User.ID + ":" + key
-	}
-	domain := ""
-	if len(req.DomainIDs) == 1 {
-		domain = req.DomainIDs[0]
-	}
-	j, err := a.Store.CreateJob(r.Context(), store.Job{Kind: "record_batch", OwnerID: principal(r).User.ID, DomainID: domain, Payload: b, Total: len(req.DomainIDs) * len(req.Records), IdempotencyKey: key, Submission: store.Submission(principal(r))})
-	if err != nil {
-		a.internal(w, r, err)
-		return
-	}
-	send(w, 202, map[string]any{"job": j})
+	a.submitRecordBatch(w, r, queuedRecordBatch{DomainIDs: req.DomainIDs, Records: req.Records, Operation: req.Operation}, req.RiskConfirmation)
 }
 func (a *API) objectAction(w http.ResponseWriter, r *http.Request) {
 	if !a.admin(w, r) || !a.validKind(w, r) {

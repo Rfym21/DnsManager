@@ -1,3 +1,4 @@
+import {useBatchRisk} from './batch-risk';
 import {WeightRecords} from './weight-records';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,6 +8,8 @@ import { Button, ErrorState, Field } from './ui';
 type Caps = Record<string, unknown>;
 type Weight = { name: string; type: string; line: string; enabled: boolean };
 export function RecordAdvanced({ id, caps, canWrite, selected }: { id: string; caps: Caps; canWrite: boolean; selected: string[] }) {
+  const {confirmRisk, riskDialog} = useBatchRisk();
+
   const client = useQueryClient();
   const [section, setSection] = useState('');
   const [group, setGroup] = useState('');
@@ -16,10 +19,10 @@ export function RecordAdvanced({ id, caps, canWrite, selected }: { id: string; c
   const logs = useQuery({ queryKey: ['provider-logs', id], queryFn: () => api<{ items: { time: string; message: string; ip?: string }[] }>(`/domains/${id}/record-logs`), enabled: section === 'logs' });
   const weights = useQuery({ queryKey: ['record-weights', id], queryFn: () => api<{ items: Weight[] }>(`/domains/${id}/weights`), enabled: section === 'weights' });
   const aliases = useQuery({ queryKey: ['provider-aliases', id], queryFn: () => api<{ items: { id: string; name: string }[] }>(`/domains/${id}/provider-aliases`), enabled: section === 'aliases' });
-  const write = useMutation({ mutationFn: ({ path, method = 'PUT', data }: { path: string; method?: string; data?: unknown }) => api(`/domains/${id}/${path}`, { method, json: data }), onSuccess: () => { setError(undefined); client.invalidateQueries({ queryKey: ['records', id] }); client.invalidateQueries({ queryKey: ['record-weights', id] }); client.invalidateQueries({ queryKey: ['provider-aliases', id] }); }, onError: setError });
+  const write = useMutation({ mutationFn: ({ path, method = 'PUT', data }: { path: string; method?: string; data?: unknown }) => confirmRisk(risk_confirmation => api(`/domains/${id}/${path}`, { method, json: risk_confirmation ? {...(data as object), risk_confirmation} : data })), onSuccess: () => { setError(undefined); client.invalidateQueries({ queryKey: ['records', id] }); client.invalidateQueries({ queryKey: ['record-weights', id] }); client.invalidateQueries({ queryKey: ['provider-aliases', id] }); }, onError: setError });
   const choices = [['groups', '记录分组', caps.groups], ['logs', '平台操作日志', caps.logs], ['weights', '权重分组', caps.weight_groups], ['aliases', '平台域名别名', caps.aliases]].filter(item => item[2]);
   if (!choices.length) return null;
-  return <section className="card"><div className="toolbar-group">{choices.map(([key, label]) => <Button key={String(key)} variant={section === key ? 'primary' : 'ghost'} onClick={() => { setSection(section === key ? '' : String(key)); setError(undefined); }}>{String(label)}</Button>)}</div>
+  return <section className="card">{riskDialog}<div className="toolbar-group">{choices.map(([key, label]) => <Button key={String(key)} variant={section === key ? 'primary' : 'ghost'} onClick={() => { setSection(section === key ? '' : String(key)); setError(undefined); }}>{String(label)}</Button>)}</div>
     {!!(error || (section === 'groups' && groups.error) || (section === 'logs' && logs.error) || (section === 'weights' && weights.error) || (section === 'aliases' && aliases.error)) && <ErrorState inline error={error || groups.error || logs.error || weights.error || aliases.error} />}
     {section === 'groups' && <><Field label="平台分组" help={`分组变更应用到当前页选中的 ${selected.length} 条记录。`}><select value={group} onChange={e => setGroup(e.target.value)}><option value="">选择分组</option>{groups.data?.items.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>{canWrite && <Button disabled={!group || !selected.length} pending={write.isPending} onClick={() => write.mutate({ path: 'record-groups', data: { group_id: group, record_ids: selected } })}>应用分组</Button>}</>}
     {section === 'logs' && <div className="table-scroll"><table><thead><tr><th>时间</th><th>操作</th><th>来源 IP</th></tr></thead><tbody>{logs.data?.items.map((l, i) => <tr key={i}><td>{l.time}</td><td>{l.message}</td><td>{l.ip}</td></tr>)}</tbody></table><Button pending={logs.isFetching} onClick={() => logs.refetch()}>刷新平台日志</Button></div>}

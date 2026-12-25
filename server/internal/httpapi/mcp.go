@@ -57,6 +57,7 @@ func (a *API) mcpRequest(w http.ResponseWriter, r *http.Request) {
 	batch := raw[0] == '['
 	messages := []json.RawMessage{raw}
 	if batch {
+		r = r.WithContext(context.WithValue(r.Context(), mcpBatchKey{}, ""))
 		if json.Unmarshal(raw, &messages) != nil || len(messages) == 0 || len(messages) > 100 {
 			send(w, 200, rpcError(nil, -32600, "Invalid batch"))
 			return
@@ -192,6 +193,9 @@ func (a *API) callTool(r *http.Request, tool mcpTool, args map[string]any) (any,
 			}
 		}
 		delete(args, "body")
+		if tool.name == "record_manage" {
+			r = mcpBatchContext(r, action, args)
+		}
 		if err := recordArguments(action, args); err != nil {
 			return nil, err
 		}

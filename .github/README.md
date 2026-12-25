@@ -2,6 +2,8 @@
 
 [workflows/release.yml](workflows/release.yml) 使用仓库自带的 `GITHUB_TOKEN` 创建 GitHub Release 并推送 GitHub Container Registry（GHCR）镜像，无需 Docker Hub 账号或额外 Token。
 
+公开分发待定。发布前请查阅 [NOTICE](../NOTICE) 与[权利人确认清单](../docs/distribution.md)。[平台证据与声明校验](workflows/evidence.yml) 只读运行，不触发发布。
+
 ## 触发与版本
 
 - 自动：向 `main` 分支推送包含根目录 `VERSION` 变更的提交。
@@ -24,7 +26,7 @@ Go 二进制通过构建参数注入版本，运行 `dnsmgr version` 查看；�
 | macOS | amd64、arm64 | `dnsmgr_<版本>_darwin_<架构>.tar.gz` |
 | Windows | amd64、arm64 | `dnsmgr_<版本>_windows_<架构>.zip` |
 
-压缩包包含二进制、`VERSION`、`README.md`、`config.env.example`（来自 `server/.env.example`）和 `UPSTREAM_COMMIT`；仓库存在 `LICENSE`、`NOTICE`、`THIRD-PARTY-LICENSES.md` 时一并打包。Release 提供 SHA256 `checksums.txt` 和自动生成的发布说明，不打包运行数据或实际凭据。
+压缩包包含二进制、`VERSION`、`README.md`、`config.env.example`（来自 `server/.env.example`）和 `UPSTREAM_COMMIT`；六个平台均随附并回读校验 `NOTICE`、`THIRD-PARTY-LICENSES.md`，将来若有 `LICENSE` 也随包保留。两条镜像构建路径均在 `/usr/share/doc/dnsmgr/` 安装并检查声明。Release 提供 SHA256 `checksums.txt` 和自动生成的发布说明，不打包运行数据或实际凭据。
 
 容器任务通过 [docker/Dockerfile](docker/Dockerfile) 复用 Linux 发布包中的二进制，组装 `linux/amd64` 与 `linux/arm64` 镜像，不重复编译。镜像默认运行 `dnsmgr run`，在一个容器中启动 API 和 Worker，并自动迁移表结构；单独的 `serve`、`worker` 命令继续可用。根目录 `Dockerfile` 用于本地从源码完整构建。全部检查、六平台构建和镜像推送成功后才创建或更新 Release。
 
@@ -51,5 +53,5 @@ docker pull ghcr.io/<仓库所有者>/<仓库名>:2.21
 在仓库根目录用 Node 26 离线验证模拟发布与重试，无需凭据或访问远端。
 
 ```sh
-node --test .github/scripts/release.test.cjs
+node --test .github/scripts/*.test.cjs
 ```

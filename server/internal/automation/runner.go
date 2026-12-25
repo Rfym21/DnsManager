@@ -24,9 +24,24 @@ type Runner struct {
 }
 
 func (r *Runner) Handlers() map[string]Handler {
-	return map[string]Handler{
+	handlers := map[string]Handler{
 		"record_batch": r.recordBatch, "schedules": r.schedule, "monitors": r.monitor, "optimizations": r.optimize,
 	}
+	for kind, handle := range featureJobs {
+		if handlers[kind] != nil {
+			panic("duplicate built-in handler: " + kind)
+		}
+		handlers[kind] = func(ctx context.Context, j store.Job) (any, error) {
+			if j.Kind != kind {
+				return nil, store.ErrForbidden
+			}
+			if err := r.check(ctx, j); err != nil {
+				return nil, err
+			}
+			return handle(r, ctx, j)
+		}
+	}
+	return handlers
 }
 func (r *Runner) principal(ctx context.Context, j store.Job) (store.Principal, error) {
 	u, err := r.Store.User(ctx, j.OwnerID)
@@ -39,6 +54,13 @@ func (r *Runner) principal(ctx context.Context, j store.Job) (store.Principal, e
 	p := store.Principal{User: u}
 	if j.Submission != nil {
 		p.DomainID, p.Scopes, p.Token, p.TokenHash = j.Submission.DomainID, j.Submission.Scopes, j.Submission.Token, j.Submission.TokenHash
+		p.PasskeyID = j.Submission.PasskeyID
+		if p.PasskeyID != "" {
+			active, err := r.Store.PasskeyActive(ctx, u, p.PasskeyID)
+			if err != nil || !active {
+				return p, store.ErrForbidden
+			}
+		}
 		if p.Token {
 			var active int
 			if err = r.Store.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM api_tokens WHERE token_hash=? AND user_id=? AND expires_at>UTC_TIMESTAMP(6)", p.TokenHash, u.ID).Scan(&active); err != nil {
@@ -71,6 +93,9 @@ func (r *Runner) provider(ctx context.Context, p store.Principal, domainID, acti
 	if !allowed {
 		return store.Domain{}, nil, store.ErrForbidden
 	}
+	return r.loadDNSProvider(ctx, domainID)
+}
+func (r *Runner) loadDNSProvider(ctx context.Context, domainID string) (store.Domain, dns.Provider, error) {
 	d, err := r.Store.Domain(ctx, domainID)
 	if err != nil {
 		return d, nil, err
@@ -104,9 +129,19 @@ func (r *Runner) check(ctx context.Context, j store.Job) error {
 	if current.FencingToken != j.FencingToken || current.LeaseOwner != j.LeaseOwner {
 		return store.ErrLeaseLost
 	}
+	return r.authorizeExecution(ctx, j)
+}
+
+func (r *Runner) authorizeExecution(ctx context.Context, j store.Job) error {
 	p, err := r.principal(ctx, j)
 	if err != nil {
 		return err
+	}
+	if check := featureChecks[j.Kind]; check != nil {
+		if err := check(r, ctx, j, p); err != nil {
+			return err
+		}
+		return r.checkGuards(ctx, j)
 	}
 	if j.Kind != "record_batch" && (!p.Admin() || !p.AllowsScope("admin")) {
 		return store.ErrForbidden
@@ -125,7 +160,12 @@ func (r *Runner) check(ctx context.Context, j store.Job) error {
 		ids = append(ids, data.IDs...)
 	}
 	for _, id := range ids {
-		allowed, err := r.Store.CanDomain(ctx, p, id, "dns:write")
+		var allowed bool
+		if j.Kind == "record_batch" {
+			allowed, err = r.Store.CanRecordBatch(ctx, p, j, id, "dns:write")
+		} else {
+			allowed, err = r.Store.CanDomain(ctx, p, id, "dns:write")
+		}
 		if err != nil {
 			return err
 		}
@@ -149,13 +189,14 @@ func (r *Runner) check(ctx context.Context, j store.Job) error {
 			}
 		}
 	}
-	return nil
+	return r.checkGuards(ctx, j)
 }
 func (r *Runner) recordBatch(ctx context.Context, j store.Job) (any, error) {
 	var payload struct {
-		DomainIDs []string     `json:"domain_ids"`
-		Records   []dns.Record `json:"records"`
-		Operation string       `json:"operation"`
+		RecordTargetBindings map[string]string `json:"record_target_bindings"`
+		DomainIDs            []string          `json:"domain_ids"`
+		Records              []dns.Record      `json:"records"`
+		Operation            string            `json:"operation"`
 	}
 	if err := json.Unmarshal(j.Payload, &payload); err != nil {
 		return nil, err
@@ -174,7 +215,16 @@ func (r *Runner) recordBatch(ctx context.Context, j store.Job) (any, error) {
 	}
 	failed, unknown, success := 0, 0, 0
 	for dIndex, id := range payload.DomainIDs {
-		domain, provider, err := r.provider(ctx, p, id, "dns:write")
+		if err = r.check(ctx, j); err != nil {
+			return nil, err
+		}
+		domain, provider, err := r.loadDNSProvider(ctx, id)
+		if err == nil {
+			err = verifyBatchBinding(domain, payload.RecordTargetBindings[id])
+		}
+		if err == nil {
+			provider, err = r.Store.GuardedRecordProvider(ctx, p, id, provider, func() error { return r.check(ctx, j) })
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -210,6 +260,9 @@ func (r *Runner) recordBatch(ctx context.Context, j store.Job) (any, error) {
 				if err == nil && dns.RecordVersion(observed) != record.Version {
 					err = dns.ErrConflict
 				}
+			}
+			if err == nil {
+				err = r.check(ctx, j)
 			}
 			if err == nil {
 				switch payload.Operation {
@@ -680,7 +733,7 @@ func (r *Runner) Tick(ctx context.Context) error {
 			}
 		}
 	}
-	return nil
+	return r.tickFeatures(ctx)
 }
 func (r *Runner) enqueueDue(ctx context.Context, o store.Object, s Schedule) error {
 	now := time.Now().UTC()
@@ -698,6 +751,11 @@ func (r *Runner) enqueueDue(ctx context.Context, o store.Object, s Schedule) err
 	}
 	if !current.Active || current.ConfigVersion != o.ConfigVersion {
 		return nil
+	}
+	for _, owns := range scheduleOwners {
+		if owned, e := owns(r, ctx, current); e != nil || owned {
+			return e
+		}
 	}
 	var next sql.NullTime
 	var revision int64

@@ -105,7 +105,32 @@ func scanDomain(row interface{ Scan(...any) error }) (Domain, error) {
 func (s *Store) Domain(ctx context.Context, id string) (Domain, error) {
 	return scanDomain(s.DB.QueryRowContext(ctx, "SELECT "+domainColumns+" FROM domains d JOIN provider_accounts a ON a.id=d.account_id WHERE d.id=?", id))
 }
+
+// Domains lists domains with whole-zone access only.
 func (s *Store) Domains(ctx context.Context, p Principal) ([]Domain, error) {
+	return s.listDomains(ctx, p, false)
+}
+
+// RecordDomains includes zones with at least one visible record owner.
+func (s *Store) RecordDomains(ctx context.Context, p Principal) ([]Domain, error) {
+	return s.listDomains(ctx, p, true)
+}
+
+// DomainView suppresses zone settings and account metadata for delegated users.
+func (a RecordAccess) DomainView(d Domain) Domain {
+	d.Permissions = []string{"dns:read"}
+	if a.Can("dns:write") {
+		d.Permissions = append(d.Permissions, "dns:write")
+	}
+	if a.Restricted {
+		d.Permissions = append(d.Permissions, "dns:restricted")
+		d.ProviderDomainID, d.Remark, d.Category = "", "", ""
+		d.RegisteredAt, d.ExpiresAt = nil, nil
+		d.QuickloginEnabled, d.ExpiryNoticeEnabled = false, false
+	}
+	return d
+}
+func (s *Store) listDomains(ctx context.Context, p Principal, records bool) ([]Domain, error) {
 	query := "SELECT " + domainColumns + " FROM domains d JOIN provider_accounts a ON a.id=d.account_id"
 	var args []any
 	if p.DomainID != "" {
@@ -126,6 +151,16 @@ func (s *Store) Domains(ctx context.Context, p Principal) ([]Domain, error) {
 		d, e := scanDomain(rows)
 		if e != nil {
 			return nil, e
+		}
+		if records {
+			access, err := s.RecordAccess(ctx, p, d.ID)
+			if err != nil {
+				return nil, err
+			}
+			if access.Can("dns:read") {
+				list = append(list, access.DomainView(d))
+			}
+			continue
 		}
 		allowed, e := s.CanDomain(ctx, p, d.ID, "dns:read")
 		if e != nil {

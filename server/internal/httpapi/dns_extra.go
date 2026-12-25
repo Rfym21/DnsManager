@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/dns-manager/dnsmgr/server/internal/providers/dns"
+	"github.com/dns-manager/dnsmgr/server/internal/store"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -26,6 +27,10 @@ func recordListOptions(r *http.Request) dns.ListOptions {
 }
 func recordVersion(r dns.Record) string { return dns.RecordVersion(r) }
 func (a *API) providerError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, store.ErrForbidden) || errors.Is(err, store.ErrResourceBusy) {
+		a.internal(w, r, err)
+		return
+	}
 	var remote *dns.RemoteError
 	if errors.As(err, &remote) && remote.UnknownResult {
 		a.fail(w, r, 409, "result_unknown", "平台操作结果尚未确认，请刷新记录核对后再操作")
@@ -57,7 +62,7 @@ func safeProviderMessage(err error) string {
 	return message
 }
 func (a *API) recordStatus(w http.ResponseWriter, r *http.Request) {
-	_, p, ok := a.domainProvider(w, r, "dns:write")
+	domain, p, ok := a.domainProvider(w, r, "dns:write")
 	if !ok {
 		return
 	}
@@ -67,6 +72,13 @@ func (a *API) recordStatus(w http.ResponseWriter, r *http.Request) {
 	if !a.decode(w, r, &req) {
 		return
 	}
+	op := "disable"
+	if req.Enabled {
+		op = "enable"
+	}
+	if !a.guardMCPWrite(w, r, domain, op, dns.Record{ID: chi.URLParam(r, "record")}) {
+		return
+	}
 	if err := p.SetStatus(r.Context(), chi.URLParam(r, "record"), req.Enabled); err != nil {
 		a.providerError(w, r, err)
 		return
@@ -74,7 +86,7 @@ func (a *API) recordStatus(w http.ResponseWriter, r *http.Request) {
 	send(w, 200, map[string]bool{"ok": true})
 }
 func (a *API) recordRemark(w http.ResponseWriter, r *http.Request) {
-	_, p, ok := a.domainProvider(w, r, "dns:write")
+	domain, p, ok := a.domainProvider(w, r, "dns:write")
 	if !ok {
 		return
 	}
@@ -82,6 +94,9 @@ func (a *API) recordRemark(w http.ResponseWriter, r *http.Request) {
 		Remark string `json:"remark"`
 	}
 	if !a.decode(w, r, &req) {
+		return
+	}
+	if !a.guardMCPWrite(w, r, domain, "remark", dns.Record{ID: chi.URLParam(r, "record"), Remark: req.Remark}) {
 		return
 	}
 	if err := p.SetRemark(r.Context(), chi.URLParam(r, "record"), req.Remark); err != nil {
@@ -125,7 +140,7 @@ func (a *API) recordGroups(w http.ResponseWriter, r *http.Request) {
 	send(w, 200, map[string]any{"items": values})
 }
 func (a *API) setRecordGroup(w http.ResponseWriter, r *http.Request) {
-	_, p, ok := a.domainProvider(w, r, "dns:write")
+	domain, p, ok := a.domainProvider(w, r, "dns:write")
 	if !ok {
 		return
 	}
@@ -135,10 +150,14 @@ func (a *API) setRecordGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		RecordIDs []string `json:"record_ids"`
-		GroupID   string   `json:"group_id"`
+		RecordIDs        []string `json:"record_ids"`
+		GroupID          string   `json:"group_id"`
+		RiskConfirmation string   `json:"risk_confirmation,omitempty"`
 	}
 	if !a.decode(w, r, &req) {
+		return
+	}
+	if !a.guardDirectBatch(w, r, domain, req.RecordIDs, "group", req.GroupID, req.RiskConfirmation) {
 		return
 	}
 	if err := groups.SetGroup(r.Context(), req.RecordIDs, req.GroupID); err != nil {
@@ -182,7 +201,7 @@ func (a *API) recordWeights(w http.ResponseWriter, r *http.Request) {
 	send(w, 200, map[string]any{"items": items, "pagination": map[string]int{"total": total}})
 }
 func (a *API) setRecordWeight(w http.ResponseWriter, r *http.Request) {
-	_, p, ok := a.domainProvider(w, r, "dns:write")
+	domain, p, ok := a.domainProvider(w, r, "dns:write")
 	if !ok {
 		return
 	}
@@ -204,8 +223,14 @@ func (a *API) setRecordWeight(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	if req.Enabled != nil {
+		if a.writeMCPWeights(w, r, domain, weight, dns.Record{Name: req.Name, Type: req.Type, Line: req.Line}, *req.Enabled) {
+			return
+		}
 		err = weight.SetWeightGroup(r.Context(), req.Name, req.Type, req.Line, *req.Enabled)
 	} else {
+		if !a.guardMCPWrite(w, r, domain, "weight", dns.Record{ID: req.RecordID, Weight: &req.Weight}) {
+			return
+		}
 		err = weight.SetWeight(r.Context(), req.RecordID, req.Weight)
 	}
 	if err != nil {
