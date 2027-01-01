@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {ArrowRight,ChevronDown,Download,Globe,Layers,Network,RefreshCw,Server} from 'lucide-react';
 import {Link,useSearchParams} from 'react-router-dom';
@@ -37,7 +37,7 @@ function EdgeLabels({edge}:{edge:Edge}){
 }
 
 function Evidence({edge}:{edge:Edge}){
-  return <small>{edge.provider} · {edge.account_id.slice(0,8)} · {edge.line||'默认线路'} · {sourceLabel[edge.source]??edge.source} · {formatTime(edge.captured_at)}</small>;
+  return <small>{edge.provider} · {edge.account_id} · {edge.line||'默认线路'} · {sourceLabel[edge.source]??edge.source} · {formatTime(edge.captured_at)}</small>;
 }
 
 function ImpactDrawer({impact,close}:{impact:Impact;close:()=>void}){
@@ -54,7 +54,7 @@ function ImpactDrawer({impact,close}:{impact:Impact;close:()=>void}){
         <EdgeLabels edge={edge}/><Evidence edge={edge}/>
         <Link to={recordURL(edge)}>查看记录</Link>
       </article>)}
-      <Pagination page={page} pageSize={pageSize} total={query.data?.pagination?.total} onPage={setPage}/>
+      <Pagination page={page} pageSize={pageSize} total={query.data?.pagination?.total} onPage={setPage} resetDrawer/>
     </>}
   </Drawer>;
 }
@@ -84,7 +84,7 @@ function Results({rows,list}:{rows:Edge[];list:boolean}){
   }
   return <>
     {Array.from(groups,([key,group])=><details open key={key} className="topology-zone">
-      <summary><ChevronDown aria-hidden size={16}/><strong className="mono">{group[0].zone}</strong> <small>{group[0].provider} · {group[0].account_id.slice(0,8)} · 本页 {group.length} 条</small></summary>
+      <summary><ChevronDown aria-hidden size={16}/><strong className="mono">{group[0].zone}</strong> <small>{group[0].provider} · {group[0].account_id} · 本页 {group.length} 条</small></summary>
       {group.map((edge,i)=><GraphEdge key={i} edge={edge} onInspect={setImpact} list={list}/>)}
     </details>)}
     {impact&&<ImpactDrawer impact={impact} close={()=>setImpact(undefined)}/>}
@@ -96,6 +96,7 @@ function TopologyBrowser({domainID}:{domainID:string}){
   const [draft,setDraft]=useState(filter);
   const [list,setList]=useState(false);
   const [page,setPage]=useState(1);
+  const startRef=useRef<HTMLElement>(null);
   const query=useTopologyPage({...filter,page});
   const result=!query.isFetching&&!query.isError?query.data:undefined;
   const domains=result?.domains??[];
@@ -114,11 +115,11 @@ function TopologyBrowser({domainID}:{domainID:string}){
   return <div className="topology-page">
     <PageHeader title="DNS 拓扑" description="从各域的最新完整快照读取 A、AAAA 和 CNAME。选择主机名或目标可反查引用。代理记录只展示配置值。" action={<Button pending={query.isFetching} onClick={()=>query.refetch()}><RefreshCw size={15}/>刷新</Button>}/>
     <form className="card topology-filter" onSubmit={e=>{e.preventDefault();apply(draft);}}>
-      <Field label="账户"><select value={draft.account_id} onChange={e=>setDraft({...draft,account_id:e.target.value,domain_id:''})}>
-        <option value="">全部账户</option>{Array.from(accounts,([id,provider])=><option key={id} value={id}>{provider} · {id.slice(0,8)}</option>)}
+      <Field label="账户" showSelection><select value={draft.account_id} onChange={e=>setDraft({...draft,account_id:e.target.value,domain_id:''})}>
+        <option value="">全部账户</option>{Array.from(accounts,([id,provider])=><option key={id} value={id}>{provider} · {id}</option>)}
       </select></Field>
-      <Field label="域名"><select value={draft.domain_id} onChange={e=>setDraft({...draft,domain_id:e.target.value})}>
-        <option value="">全部域名</option>{domains.filter(d=>!draft.account_id||d.account_id===draft.account_id).map(d=><option key={d.id} value={d.id}>{d.name} · {d.account_id.slice(0,8)}</option>)}
+      <Field label="域名" showSelection><select value={draft.domain_id} onChange={e=>setDraft({...draft,domain_id:e.target.value})}>
+        <option value="">全部域名</option>{domains.filter(d=>!draft.account_id||d.account_id===draft.account_id).map(d=><option key={d.id} value={d.id}>{d.name} · {d.provider} · {d.account_id}</option>)}
       </select></Field>
       <Field label="主机或目标"><input type="search" value={draft.search} onChange={e=>setDraft({...draft,search:e.target.value})} placeholder="名称包含…"/></Field>
       <Field label="IP 地址"><input value={draft.ip} onChange={e=>setDraft({...draft,ip:e.target.value})} placeholder="IPv4 或 IPv6"/></Field>
@@ -131,10 +132,12 @@ function TopologyBrowser({domainID}:{domainID:string}){
       </div>
       <Button onClick={download} disabled={!rows.length}><Download size={16}/>导出当前页</Button>
     </div>
-    {query.isFetching?<InlinePending>正在读取完整快照</InlinePending>:query.error?<ErrorState error={query.error} retry={()=>query.refetch()}/>:<>
-      {rows.length?<Results rows={rows} list={list}/>:<EmptyState title="没有匹配的解析关系" description="检查筛选条件或为有整域读取权限的域名采集完整快照。" action={<Link to={'/snapshots'+queryString({domainId:domains.find(d=>d.id===filter.domain_id)?.id})}>查看快照</Link>}/>}
-      <Pagination page={page} total={result?.pagination?.total} pageSize={pageSize} onPage={setPage}/>
-    </>}
+    <section className="topology-results" aria-label="拓扑结果" aria-busy={query.isFetching} tabIndex={-1} ref={startRef}>
+      {query.isFetching?<InlinePending>正在读取完整快照</InlinePending>:query.error?<ErrorState error={query.error} retry={()=>query.refetch()}/>:<>
+        {rows.length?<Results rows={rows} list={list}/>:<EmptyState title="没有匹配的解析关系" description="检查筛选条件或为有整域读取权限的域名采集完整快照。" action={<Link to={'/snapshots'+queryString({domainId:domains.find(d=>d.id===filter.domain_id)?.id})}>查看快照</Link>}/>}
+        <Pagination page={page} total={result?.pagination?.total} pageSize={pageSize} onPage={setPage} startRef={startRef}/>
+      </>}
+    </section>
   </div>;
 }
 

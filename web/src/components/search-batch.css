@@ -1,0 +1,15 @@
+.search-batch-actions {
+  position:sticky;
+  top:0;
+  z-index:1;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  padding-block:8px;
+  background:var(--surface);
+}
+
+.search-batch :is(.row-select input, .pagination button) {
+  scroll-margin-block-start:68px;
+}

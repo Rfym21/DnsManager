@@ -4,6 +4,13 @@
 .domain-expiry {min-width:120px}
 .domain-actions .actions {justify-content:flex-end}
 
+@container results (width > 860px) {
+  .domain-provider {min-width:88px;overflow-wrap:anywhere}
+  .domain-remark {min-width:148px}
+  .domain-actions .actions {flex-wrap:wrap;row-gap:4px}
+  .domain-actions .actions:has(button) {min-width:196px}
+}
+
 @container results (max-width:860px) {
   .domain-table tbody tr {grid-template-columns:auto fit-content(40%) minmax(0,1fr);align-items:center;row-gap:0;padding-block:4px}
   .domain-name,.domain-expiry,.domain-remark,.domain-actions {grid-column:2/4}

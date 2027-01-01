@@ -13,6 +13,29 @@ function display(view:React.ReactNode){
 
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 
+it('组映射在选框外完整显示长域名、平台及账户，并随选择切换',async()=>{
+ const name='north-america-customer-gateway-001-west-backup-edge-12.regional-service-production.example.test';
+ const domains=[
+  {id:'one',name,provider:'cloudflare',account_id:'tenant-001'},
+  {id:'two',name,provider:'cloudflare',account_id:'tenant-002'},
+  {id:'three',name,provider:'dnspod',account_id:'tenant-003'},
+ ];
+ const source={kind:'oidc',version:1,enabled:true,endpoint:'https://issuer.example.test',account:'console',bindings:[],mappings:[{group:'ops',domain_id:'one',write:false}]};
+ vi.stubGlobal('fetch',async (path:string)=>Response.json(path.endsWith('/domains')?{items:domains}:{items:[source],callback:'https://console.example.test/callback'}));
+ display(<IdentitySources/>);
+ fireEvent.click(await screen.findByRole('button',{name:'编辑 OIDC'}));
+ const mapping=within(await screen.findByRole('group',{name:'映射 1'}));
+ const select=mapping.getByRole('combobox',{name:'域名与平台账户'});
+ for(const domain of domains){
+  if(domain.id!=='one')fireEvent.change(select,{target:{value:domain.id}});
+  const summary=await mapping.findByText(`${name} · ${domain.provider} · ${domain.account_id}`,{selector:':not(option)'});
+  expect(summary).toBeVisible();
+  expect(select).toHaveValue(domain.id);
+ }
+ fireEvent.change(select,{target:{value:''}});
+ expect(mapping.queryByText(/tenant-/,{selector:':not(option)'})).toBeNull();
+});
+
 it('为同名域选择独立平台账户，默认只读，停用后保留绑定和原有密钥',async()=>{
  const calls:{path:string;payload:Record<string,unknown>}[]=[];
  const items=[{kind:'oidc',version:1,enabled:true,endpoint:'https://issuer.example.test',account:'console',bindings:[{id:'person',username:'external-one',valid_until:'2026-02-01T10:00:00Z'}],mappings:[]}];

@@ -1,0 +1,21 @@
+.captcha-field .captcha-row {flex-wrap:wrap}
+.captcha-field .captcha-row input {flex:1 1 76px}
+.captcha-field .captcha-refresh {
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ gap:6px;
+ width:142px;
+ max-width:100%;
+ min-height:46px;
+ font-size:13px;
+ line-height:1.35;
+}
+.captcha-field .captcha-refresh[aria-busy=true] {opacity:1;background:var(--muted);color:var(--sub)}
+.captcha-field .captcha-refresh img {height:44px;object-fit:contain}
+.captcha-field .field-error {overflow-wrap:anywhere}
+:is(.auth-card,.directory-login,.federated-login) .error-inline p {color:inherit}
+.federated-login .error-inline {flex-basis:100%;margin-bottom:4px}
+@media (max-width:900px), (pointer:coarse) {
+ :is(.auth-card,.directory-login,.captcha-field) input {font-size:16px}
+}

@@ -9,6 +9,7 @@ function openTopology(quick=false){
   const requests:URL[]=[];
   const access={allowed:true};
   const domain={id:'d1',account_id:'account-1',name:'branch.test',provider:'cloudflare'};
+  const domains=[domain,{...domain,id:'d2',account_id:'account-2'}];
   const edge={domain_id:'d1',zone:domain.name,account_id:domain.account_id,provider:domain.provider,type:'A',source:'manual',captured_at:'2026-12-25T00:00:00Z',name:'www.branch.test',target:'192.0.2.20',hosts:['web-01'],line:'default',enabled:true,shared:true,cycle:false,proxied:false,wildcard:false};
   vi.stubGlobal('fetch',async (input:string)=>{
     const url=new URL(input,'https://local.test');
@@ -17,8 +18,8 @@ function openTopology(quick=false){
     if(!access.allowed)return Response.json({message:'权限已收回'},{status:403});
     const reverse=url.searchParams.get('reverse');
     const next=url.searchParams.get('page')==='2';
-    const items=reverse?[{...edge,name:'alias.branch.test',type:'CNAME',target:'www.branch.test',hosts:[]}]:next?[{...edge,name:'other.branch.test',proxied:true,hosts:[]}]:[edge];
-    return Response.json({items,domains:[domain],pagination:{total:reverse?1:21}});
+    const items=reverse?[{...edge,name:next?'alias21.branch.test':'alias.branch.test',type:'CNAME',target:'www.branch.test',hosts:[]}]:next?[{...edge,name:'other.branch.test',proxied:true,hosts:[]}]:[edge];
+    return Response.json({items,domains,pagination:{total:21}});
   });
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
   render(<QueryClientProvider client={client}><AuthProvider><MemoryRouter initialEntries={['/topology?domainId=d1']}><Topology/></MemoryRouter></AuthProvider></QueryClientProvider>);
@@ -26,6 +27,45 @@ function openTopology(quick=false){
 }
 
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+
+it('同名域的筛选回显保留完整账户标识，换账户和重置时清除旧选择',async()=>{
+  openTopology();
+  const selection={selector:'.field-selection > span'};
+  expect(await screen.findByText('branch.test · cloudflare · account-1',selection)).toBeVisible();
+  expect(screen.getByText(/cloudflare · account-1 · 本页/)).toBeVisible();
+  const domain=screen.getByRole('combobox',{name:'域名'});
+  fireEvent.change(domain,{target:{value:'d2'}});
+  expect(screen.getByText('branch.test · cloudflare · account-2',selection)).toBeVisible();
+  expect(screen.queryByText('branch.test · cloudflare · account-1',selection)).toBeNull();
+  fireEvent.change(screen.getByRole('combobox',{name:'账户'}),{target:{value:'account-1'}});
+  expect(domain).toHaveValue('');
+  expect(screen.queryByText('branch.test · cloudflare · account-2',selection)).toBeNull();
+  expect(screen.getByText('cloudflare · account-1',selection)).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'重置'}));
+  expect(screen.queryByText('cloudflare · account-1',selection)).toBeNull();
+});
+
+it('列表和反查分页分别回到各自的结果起点',async()=>{
+  openTopology();
+  await screen.findByText('www.branch.test');
+  fireEvent.click(screen.getByRole('button',{name:'列表'}));
+  const results=screen.getByRole('region',{name:'拓扑结果'});
+  results.scrollIntoView=vi.fn();
+  fireEvent.click(within(results).getByRole('button',{name:'下一页'}));
+  expect(await within(results).findByText('other.branch.test')).toBeVisible();
+  await waitFor(()=>expect(results).toHaveFocus());
+  expect(results.scrollIntoView).toHaveBeenCalled();
+  fireEvent.click(within(results).getByRole('button',{name:'反查 192.0.2.20'}));
+  const drawer=await screen.findByRole('dialog');
+  await within(drawer).findByText('alias.branch.test');
+  expect(within(drawer).getByText(/cloudflare · account-1 · default/)).toBeVisible();
+  const body=drawer.querySelector<HTMLElement>('.drawer-body')!;
+  body.scrollTop=400;
+  fireEvent.click(within(drawer).getByRole('button',{name:'下一页'}));
+  expect(await within(drawer).findByText('alias21.branch.test')).toBeVisible();
+  await waitFor(()=>expect(body).toHaveFocus());
+  expect(body.scrollTop).toBe(0);
+});
 
 it('按域分段加载，拓扑和列表都能反查并进入授权记录',async()=>{
   const {requests}=openTopology();

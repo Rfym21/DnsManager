@@ -1,6 +1,8 @@
 .topology-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));align-items:end;gap:14px}
-.topology-filter .field{min-width:0;margin:0}
+.topology-filter .field{min-width:0;margin:0;align-self:start}
 .topology-page .toolbar{flex-wrap:wrap}
+.topology-results{scroll-margin-block-start:8px}
+.topology-results[aria-busy=true]:focus{min-block-size:100dvh}
 .topology-zone{border-radius:12px;background:var(--surface);border:1px solid var(--border);margin-bottom:14px;overflow-wrap:anywhere;min-width:0}
 .topology-zone summary{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px 18px;cursor:pointer;list-style:none}
 .topology-zone summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:12px}

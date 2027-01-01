@@ -14,17 +14,20 @@ const resources=[
 const base='/api/v1/certificate-workflows';
 const definition={certificate_id:'c',certificate_version:6,nodes:[{id:1,kind:'condition',days:30,next:2},{id:2,kind:'renew'}]};
 const version={id:'v2',version:2,state:'published',revision:4,certificate_id:'c',automatic:true,created_at:'2026-11-10T12:00:00Z',definition};
-function mount(versions:unknown[]=[],runs:unknown[]=[]){
+function mount(versions:unknown[]=[],runs:unknown[]=[],fixture:{preview?:Promise<void>;resources?:typeof resources}={}){
  const writes:{path:string;body:Record<string,unknown>}[]=[];
  vi.stubGlobal('fetch',async(path:string,options:RequestInit)=>{
   if(options.method==='POST'){
    const body=JSON.parse(String(options.body));writes.push({path,body});
-   if(path===base+'/preview')return Response.json({steps:[{kind:'condition',node_id:1,state:'preview',message:'命中临期条件'}],changes:['新增 #3']});
+   if(path===base+'/preview'){
+    await fixture.preview;
+    return Response.json({steps:[{kind:'condition',node_id:1,state:'preview',message:'命中临期条件'}],changes:['新增 #3']});
+   }
    if(path===base){const saved={...version,state:'draft',automatic:false,definition:body};versions.unshift(saved);return Response.json(saved,{status:201})}
    return Response.json({ok:true});
   }
   if(path!==base)throw new Error('Unexpected request '+path);
-  return Response.json({resources,versions,runs});
+  return Response.json({resources:fixture.resources??resources,versions,runs});
  });
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}><MemoryRouter><CertificateWorkflowsPage/></MemoryRouter></QueryClientProvider>);
@@ -58,7 +61,11 @@ it('通过顺序列表编辑双目标模板，试跑只传递资源引用，保�
 it('历史执行按原版本回看，未知目标只恢复执行，不重发部署',async()=>{
  const prior={...version,id:'v1',version:1,state:'disabled',automatic:false,definition:{...definition,nodes:[{id:1,kind:'wait',seconds:87}]}};
  const writes=mount([version,prior],[{id:'run-id',workflow_id:'v1',revision:8,version:1,certificate_id:'c',state:'paused',current:1,steps:[{node_id:1,kind:'deploy',job_id:'unknown-job',state:'paused'}]}]);
- fireEvent.click(await screen.findByRole('button',{name:'查看 v1'}));
+ const selector=await screen.findByLabelText('查看版本');
+ selector.scrollIntoView=vi.fn();
+ fireEvent.click(screen.getByRole('button',{name:'查看 v1'}));
+ expect(selector).toHaveFocus();
+ expect(selector.scrollIntoView).toHaveBeenCalled();
  expect(screen.getByLabelText('查看版本')).toHaveValue('v1');expect(screen.getByTitle('87 秒')).toBeVisible();
  expect(screen.getByRole('button',{name:'切换到此版本'})).toBeDisabled();
  expect(screen.getByRole('link',{name:/查看任务/})).toHaveAttribute('href','/jobs/unknown-job');
@@ -70,7 +77,70 @@ it('复制已发布版本后可以增删等待节点且不会原地覆盖版本'
  const writes=mount([version]);await screen.findByRole('button',{name:'复制并编辑'});
  expect(screen.queryByRole('button',{name:'保存新草稿'})).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'复制并编辑'}));fireEvent.click(screen.getByRole('button',{name:'在当前节点后添加'}));
+ expect(screen.getByLabelText('节点类型')).toHaveFocus();
  expect(screen.getByLabelText('等待秒数')).toHaveValue(60);expect(screen.getByLabelText('下一节点')).toHaveValue('2');
  fireEvent.click(screen.getByRole('button',{name:'移除节点'}));expect(screen.getByLabelText('命中后')).toHaveValue('2');
  fireEvent.click(screen.getByRole('button',{name:'放弃编辑'}));expect(screen.getByRole('button',{name:'立即执行'})).toBeEnabled();expect(writes).toEqual([]);
+});
+
+it('试跑期间保留并锁定草稿，响应后聚焦预览标题',async()=>{
+ let finish!:()=>void;
+ const preview=new Promise<void>(resolve=>{finish=resolve});
+ mount([],[],{preview});
+ const days=await screen.findByLabelText('剩余天数不超过');
+ fireEvent.change(days,{target:{value:'31'}});
+ fireEvent.click(screen.getByRole('button',{name:'试跑并比较'}));
+ await waitFor(()=>expect(days).toBeDisabled());
+ expect(screen.getByLabelText('剩余天数不超过')).toBe(days);
+ expect(days).toHaveValue(31);
+ expect(screen.getByRole('button',{name:'在当前节点后添加'})).toBeDisabled();
+ finish();
+ expect(await screen.findByRole('heading',{name:'试跑顺序'})).toHaveFocus();
+ expect(days).toBeEnabled();
+ expect(days).toHaveValue(31);
+});
+
+it('画布和顺序列表各自滚动到同一个选中节点',async()=>{
+ mount([version]);
+ const editor=await screen.findByRole('group',{name:'工作流节点'});
+ const panes=[...editor.querySelectorAll<HTMLElement>('.cw-scroll,.cw-sequence ol')];
+ expect(panes).toHaveLength(2);
+ const buttons=panes.map((pane,i)=>{
+  Object.defineProperty(pane,'clientHeight',{value:200});
+  const items=within(pane).getAllByRole('button');
+  items.forEach((item,index)=>{
+   item.getBoundingClientRect=()=>new DOMRect(0,(300+i*90)*index-pane.scrollTop,120,44);
+  });
+  return items;
+ });
+ fireEvent.click(buttons[1][1]);
+ panes.forEach((pane,i)=>{
+  expect(pane.scrollTop).toBeGreaterThan(0);
+  expect(buttons[i][1]).toHaveAttribute('aria-pressed','true');
+  expect(buttons[i][1].getBoundingClientRect().bottom).toBeLessThanOrEqual(pane.clientHeight);
+ });
+ fireEvent.click(buttons[0][0]);
+ panes.forEach((pane,i)=>{
+  expect(pane.scrollTop).toBe(0);
+  expect(buttons[i][0]).toHaveAttribute('aria-pressed','true');
+ });
+});
+
+it('名称相同的证书和目标使用独立标识，并在选框外回显当前选择',async()=>{
+ const name='regional-edge-'.repeat(6);
+ mount([],[],{resources:[
+  {...resources[0],name},{...resources[0],id:'second',name},
+  {...resources[1],name},{...resources[2],version:2,name},
+ ]});
+ const certificate=await screen.findByLabelText('关联证书');
+ const selection=(input:HTMLElement)=>input.closest('.field')?.querySelector('.field-selection');
+ expect(selection(certificate)).toHaveTextContent(name+' · c');
+ fireEvent.change(certificate,{target:{value:'second'}});
+ expect(selection(certificate)).toHaveTextContent(name+' · second');
+ fireEvent.change(certificate,{target:{value:'c'}});
+ fireEvent.change(screen.getByLabelText('从模板新建'),{target:{value:'deploy'}});
+ const target=screen.getByLabelText('部署目标');
+ expect(selection(target)).toHaveTextContent(name+' · a · v2');
+ fireEvent.change(target,{target:{value:'b'}});
+ expect(selection(target)).toHaveTextContent(name+' · b · v2');
 });

@@ -16,7 +16,7 @@ const reviewSchema = z.object({
 export type Review = z.infer<typeof reviewSchema>;
 // Only an explicit review can repeat the original request. A changed snapshot
 // or expired confirmation is reported to the caller, never retried in a loop.
-export function useBatchRisk() {
+export function useBatchRisk(domainLabels?: ReadonlyMap<string, string>) {
   const [review, setReview] = useState<Review>();
   const resolve = useRef<((approved: boolean) => void) | undefined>(undefined);
   const mounted = useRef(false);
@@ -50,5 +50,5 @@ export function useBatchRisk() {
       return send(challenge.confirmation);
     }
   }
-  return {confirmRisk, riskDialog: review && <RiskDialog review={review} finish={finish}/>};
+  return {confirmRisk, riskDialog: review && <RiskDialog review={review} finish={finish} domainLabels={domainLabels}/>};
 }

@@ -2,6 +2,9 @@
 .ddns-select {grid-template-columns:minmax(140px,1fr) auto minmax(160px,2fr);margin-bottom:0}
 .ddns-search {grid-template-columns:auto minmax(80px,1fr) auto}
 .ddns-select .field,.ddns-search .field {margin:0;min-width:0}
+.ddns-target {min-width:0;overflow-wrap:anywhere}
+.ddns-select+.ddns-target {margin-top:12px}
+.ddns-select+.pagination,.ddns-target+.pagination {margin-top:16px}
 .ddns-toolbar {flex-wrap:wrap;overflow-wrap:anywhere}
 .ddns-message {margin-bottom:16px}
 .ddns-copy {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
@@ -9,3 +12,8 @@
 .ddns-copy .btn {flex:none}
 .ddns-example {margin:18px 0}
 @media(max-width:760px){.ddns-select {grid-template-columns:minmax(0,1fr) auto}.ddns-select .field:last-child {grid-column:1 / -1}}
+@media(max-width:767px){.ddns-copy .btn {width:44px;height:44px}}
+@media(max-width:400px){
+  .ddns-search {grid-template-columns:minmax(0,1fr) auto}
+  .ddns-search .field:first-child {grid-column:1 / -1}
+}

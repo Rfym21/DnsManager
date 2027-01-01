@@ -1,0 +1,9 @@
+.dashboard-value {
+  container-type:inline-size;
+  overflow-wrap:anywhere;
+}
+
+/* Reserve about 0.6em per digit. Very long counts wrap at the minimum size. */
+.dashboard-value > span {
+  font-size:clamp(16px,165cqi / var(--digits),1em);
+}

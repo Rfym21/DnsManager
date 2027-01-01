@@ -1,0 +1,36 @@
+.object-filter,
+.object-preview-name {
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+
+.object-table .object-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.object-table .object-action {
+  padding-inline: 7px;
+}
+
+.object-table .badge {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+@container results (width > 860px) {
+  .object-table .row-actions:has(.object-action) {
+    width: clamp(248px, 32cqi, 360px);
+    min-width: 248px;
+  }
+
+  .object-table .object-actions {
+    gap: 4px;
+  }
+
+  .object-table .object-action {
+    min-height: 34px;
+    padding-block: 5px;
+  }
+}

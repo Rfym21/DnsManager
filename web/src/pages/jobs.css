@@ -1,0 +1,4 @@
+.job-output {margin-top:16px}
+@media print {
+  .log-view.job-output {max-height:none;overflow:visible;break-inside:auto}
+}

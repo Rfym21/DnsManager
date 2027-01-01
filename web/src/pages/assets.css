@@ -2,7 +2,15 @@
 .asset-filters {align-items:flex-end}
 .asset-filters .field {margin:0;max-width:100%}
 .asset-totals {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-bottom:20px}
-.asset-totals .stat {margin:0;overflow-wrap:anywhere}
+.asset-totals .stat {container-type:inline-size;margin:0;overflow-wrap:anywhere}
+.asset-totals .stat-value {font-size:min(28px,8.5cqi);white-space:nowrap}
+.bill-editor {overflow-wrap:anywhere}
+.bill-table td[data-label],.bill-preview p>span,.bill-breakdown>span {white-space:nowrap;font-variant-numeric:tabular-nums}
+@container results (860px < width <= 1100px) {
+  .responsive-table.bill-table :is(th,td) {padding-inline:6px}
+  .responsive-table.bill-table .row-title {min-width:128px}
+  .responsive-table.bill-table td[data-label] {min-width:0}
+}
 .asset-example {overflow-wrap:anywhere;font-family:monospace}
 .asset-summary {margin-bottom:14px;color:var(--sub)}
 @media(max-width:560px){.asset-filters .field {flex:1 1 100%}.asset-tools .toolbar-group {row-gap:10px}}

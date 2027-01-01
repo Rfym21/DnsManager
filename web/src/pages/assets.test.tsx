@@ -9,7 +9,7 @@ const profile={version:3,name:'example.test',expires_on:'2024-03-02',registrar:'
 const bill={name:profile.name,registrar:'ABC',period_start:'2023-12-31',period_end:'2024-12-30',due_date:profile.expires_on,currency:'CNY',due:'10.00',paid:'10.00',refund:'0.01',net:'9.99',remind_on:'',reminded:false,version:1};
 const report={items:[bill],totals:[{currency:'CNY',due:'10.00',paid:'10.00',refund:'0.01',net:'9.99',count:1}]};
 
-function mount(role='admin',domain_id=''){
+function mount(role='admin',domain_id='',items=[{...profile,sources:[source],observed:[{...source,active:false}]}]){
   const calls:{url:string;method:string;body?:any}[]=[];
   vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>{
     const method=init.method??'GET';
@@ -20,7 +20,7 @@ function mount(role='admin',domain_id=''){
       if(method==='POST')return Response.json({...report,created:1,updated:0,skipped:0});
       return Response.json({ok:true});
     }
-    if(url==='/api/v1/assets')return Response.json({items:[{...profile,sources:[source],observed:[{...source,active:false}]}],reminders_enabled:false});
+    if(url==='/api/v1/assets')return Response.json({items,reminders_enabled:false});
     if(url.startsWith('/api/v1/assets/bills/export'))return Response.json({filename:'test.xlsx',content:'',content_type:'application/octet-stream'});
     if(url.startsWith('/api/v1/assets/bills'))return Response.json(report);
     throw new Error('unexpected mock request');
@@ -36,6 +36,24 @@ it.each([['restricted',''],['admin','zone-id']])('禁止 %s 在受限会话读�
   const calls=mount(role,id);
   expect(await screen.findByText('需要管理员权限')).toBeInTheDocument();
   expect(calls.map(v=>v.url)).toEqual(['/api/v1/auth/me']);
+});
+
+it('资产前后翻页时定位到表格开头并保留搜索条件',async()=>{
+  const items=Array.from({length:51},(_,i)=>({...profile,name:i?`asset-${i}.test`:'other.test',sources:[],observed:[]}));
+  mount('admin','',items);
+  const table=await screen.findByRole('table',{name:'域名资产'});
+  table.scrollIntoView=vi.fn();
+  const search=screen.getByLabelText('搜索资产');
+  fireEvent.change(search,{target:{value:'asset-'}});
+  for(const [label,name] of [['下一页','asset-26.test'],['上一页','asset-1.test']]){
+    const button=screen.getByRole('button',{name:label});
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(()=>expect(table).toHaveFocus());
+    expect(table.querySelector('tbody tr')).toHaveTextContent(name);
+    expect(search).toHaveValue('asset-');
+  }
+  expect(table.scrollIntoView).toHaveBeenCalledTimes(2);
 });
 
 it('允许采用托管来源日期，保存时只传资产资料和版本',async()=>{

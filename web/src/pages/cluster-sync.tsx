@@ -1,4 +1,4 @@
-import {useState,type FormEvent} from 'react';
+import {useMemo,useRef,useState,type FormEvent} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Link,useNavigate,useSearchParams} from 'react-router-dom';
 import {Plus,RefreshCw,ScanSearch} from 'lucide-react';
@@ -15,6 +15,7 @@ type Policy=Schemas['ClusterPolicy'];
 type Diff=Schemas['ClusterDiff'];
 type Mode=Policy['mode'];
 const modeLabels:Record<Mode,string>={preview:'手动预览',watch:'定时预览',enabled:'受控同步',paused:'已暂停',retired:'已卸载'};
+const confirmLabels:Record<Mode,string>={preview:'确认切回',watch:'确认开启',enabled:'确认启用',paused:'确认暂停',retired:'确认卸载'};
 const modeHelp:Record<Mode,string>={
  preview:'关闭周期扫描和 DNS 计划。重新扫描后可查看差异。',
  watch:'每 15 分钟全量扫描一次。只展示差异，不能生成 DNS 计划。',
@@ -25,6 +26,39 @@ const modeHelp:Record<Mode,string>={
 const kindLabels:Record<Diff['kind'],string>={create:'可新增',update:'可更新',conflict:'冲突',review:'待复核',waiting:'等待就绪',same:'已同步'};
 const tone={create:'neutral',update:'warning',conflict:'error',review:'warning',waiting:'neutral',same:'success'};
 const scanning=(p:Policy)=>['running','queued','retry'].includes(p.job_state);
+
+function useClusterTargets(user:string,enabled:boolean){
+ const domains=useQuery({queryKey:['cluster-sync',user,'domains'],enabled,gcTime:0,queryFn:({signal})=>api<List<Domain>>('/domains',{signal})});
+ const accounts=useQuery({queryKey:['cluster-sync',user,'accounts'],enabled,gcTime:0,queryFn:({signal})=>api<List<Account>>('/accounts',{signal})});
+ const items=useMemo(()=>{
+  const names=new Map(accounts.data?.items.map(a=>[a.id,a.name]));
+  return domains.data?.items.map(d=>{
+   const account=names.get(d.account_id);
+   const owner=account?account+'（'+d.account_id+'）':d.account_id;
+   const zone=d.ascii_name||d.name;
+   const name=d.name===zone?zone:d.name+'（'+zone+'）';
+   const label=[name,d.provider,owner,d.provider_domain_id&&'区域 '+d.provider_domain_id].filter(Boolean).join(' · ');
+   return {id:d.id,zone,label};
+  })??[];
+ },[accounts.data,domains.data]);
+ return {items,pending:domains.isPending,error:domains.error??accounts.error};
+}
+
+type Targets=ReturnType<typeof useClusterTargets>;
+function policyDomain(p:Policy,targets:Targets){
+ const target=targets.items.find(t=>t.id===p.domain_id&&t.zone===p.zone);
+ return (target?.label??p.zone)+' · 域名 ID '+p.domain_id;
+}
+
+function PolicyScope({policy:p,targets}:{policy:Policy;targets:Targets}){
+ return <span className="cluster-scope">
+  <span>策略 ID <code>{p.id}</code></span>
+  <span>集群 {p.endpoint}</span>
+  <span>命名空间 <code>{p.namespace}</code></span>
+  <span>托管域名 {policyDomain(p,targets)}</span>
+  <span>允许的后缀 {p.suffix}</span>
+ </span>;
+}
 
 export default function ClusterSyncPage(){
  const {session,loading}=useAuth();
@@ -40,6 +74,7 @@ function ClusterPolicies({user}:{user:string}){
  const list=useQuery({queryKey:['cluster-sync',user,'list'],gcTime:0,queryFn:({signal})=>apiOperation('get_api_v1_cluster_sync_policies',{params:{},signal})});
  const items=list.data?.items??[];
  const selected=items.find(p=>p.id===params.get('id'))?.id||items.find(p=>p.mode!=='retired')?.id||items[0]?.id;
+ const targets=useClusterTargets(user,edit===null||(!!selected&&!list.error));
  const details=useQuery({queryKey:['cluster-sync',user,'policy',selected],enabled:!!selected&&!list.error,gcTime:0,
   queryFn:({signal})=>apiOperation('get_api_v1_cluster_sync_policies_id',{params:{id:selected!},signal}),
   refetchInterval:q=>{
@@ -58,25 +93,23 @@ function ClusterPolicies({user}:{user:string}){
   <LoadingBoundary pending={list.isPending} error={list.error} retry={()=>void reload()}>
    {list.data&&!list.error&&(items.length?<>
     <div className="toolbar"><select aria-label="选择集群策略" value={selected??''} onChange={e=>setParams({id:e.target.value})}>
-     {items.map(p=><option value={p.id} key={p.id}>{p.name} · {p.namespace} · {p.suffix} · {modeLabels[p.mode]}</option>)}
+     {items.map(p=><option value={p.id} key={p.id}>{p.name} · {p.namespace} · {p.suffix} · {modeLabels[p.mode]} · {p.id}</option>)}
     </select></div>
     <LoadingBoundary pending={details.isPending} error={details.error} retry={()=>void reload()}>
-     {details.data&&!details.error&&<PolicyPanel key={selected} policy={details.data.policy} rows={details.data.items} rotate={setEdit} reload={reload}/>}
+     {details.data&&!details.error&&<PolicyPanel key={selected} policy={details.data.policy} targets={targets} rows={details.data.items} rotate={setEdit} reload={reload}/>}
     </LoadingBoundary>
    </>:<section className="card"><h2>从一个命名空间开始</h2>
     <ol className="cluster-steps"><li>创建独立的只读服务账号，授予列出 Ingress 和读取关联 Service 的权限。</li><li>选择托管域名并限定后缀。新策略仅在手动扫描时读取数据。</li><li>核对冲突清单。启用受控同步后，可为符合条件的记录生成计划。</li></ol>
     <p>已有的人工记录不会被接管。资源消失只会生成复核建议，停用或卸载策略会保留现有解析。</p>
    </section>)}
   </LoadingBoundary>
-  {edit!==undefined&&<CredentialsForm user={user} policy={edit} close={()=>setEdit(undefined)} saved={p=>{setEdit(undefined);setParams({id:p.id});void reload();}}/>}
+  {edit!==undefined&&<CredentialsForm targets={targets} policy={edit} close={()=>setEdit(undefined)} saved={p=>{setEdit(undefined);setParams({id:p.id});void reload();}}/>}
  </div>;
 }
 
-function CredentialsForm({user,policy,close,saved}:{user:string;policy:Policy|null;close:()=>void;saved:(p:Policy)=>void}){
+function CredentialsForm({targets,policy,close,saved}:{targets:Targets;policy:Policy|null;close:()=>void;saved:(p:Policy)=>void}){
  const [pending,setPending]=useState(false);
  const [error,setError]=useState<unknown>();
- const domains=useQuery({queryKey:['cluster-sync',user,'domains'],enabled:!policy,gcTime:0,queryFn:({signal})=>api<List<Domain>>('/domains',{signal})});
- const accounts=useQuery({queryKey:['cluster-sync',user,'accounts'],enabled:!policy,gcTime:0,queryFn:({signal})=>api<List<Account>>('/accounts',{signal})});
  const [domain,setDomain]=useState('');
  const [suffix,setSuffix]=useState('');
  async function submit(event:FormEvent<HTMLFormElement>){
@@ -96,15 +129,15 @@ function CredentialsForm({user,policy,close,saved}:{user:string;policy:Policy|nu
  return <Drawer open title={policy?'轮换集群凭据':'新建集群策略'} onClose={()=>{if(!pending)close();}} description={policy?'更新后将关闭周期扫描和计划，旧策略立即失效。':'一个策略绑定一个命名空间和一个 DNS 托管区域。保存不会连接集群。'}
   footer={<><Button disabled={pending} onClick={close}>取消</Button><Button variant="primary" pending={pending} form="cluster-credentials" type="submit">保存为手动预览</Button></>}>
   <form id="cluster-credentials" onSubmit={submit} autoComplete="off">
-   {!policy&&<>
+   {policy?<p className="cluster-target"><strong>{policy.name}</strong><PolicyScope policy={policy} targets={targets}/></p>:<>
     <Field label="策略名称"><input name="name" required maxLength={64} placeholder="例如，应用入口"/></Field>
     <Field label="API 地址" help="使用 HTTPS，不带路径、查询参数或凭据。"><input name="endpoint" type="url" required maxLength={512} placeholder="https://api.example.test:6443"/></Field>
     <Field label="命名空间"><input name="namespace" maxLength={63} required placeholder="apps"/></Field>
-    {!!(domains.error||accounts.error)&&<ErrorState inline error={domains.error??accounts.error}/>}
-    <Field label="托管域名" help="同名域名请核对 DNS 账户和区域标识。"><select value={domain} required onChange={e=>{
-     const id=e.target.value;setDomain(id);setSuffix(domains.data?.items.find(d=>d.id===id)?.ascii_name??'');
-    }}><option value="">{domains.isPending?'正在读取域名…':'请选择域名'}</option>
-     {domains.data?.items.map(d=><option key={d.id} value={d.id}>{d.name} · {accounts.data?.items.find(a=>a.id===d.account_id)?.name??d.account_id} · {d.provider} · {d.provider_domain_id}</option>)}
+    {!!targets.error&&<ErrorState inline error={targets.error}/>}
+    <Field label="托管域名" showSelection help="同名域名请核对 DNS 账户和区域标识。"><select value={domain} required onChange={e=>{
+     const id=e.target.value;setDomain(id);setSuffix(targets.items.find(d=>d.id===id)?.zone??'');
+    }}><option value="">{targets.pending?'正在读取域名…':'请选择域名'}</option>
+     {targets.items.map(d=><option key={d.id} value={d.id}>{d.label}</option>)}
     </select></Field>
     <Field label="允许的域名后缀" help="只匹配该名称和它的子域。托管根域和通配符会跳过。"><input required value={suffix} onChange={e=>setSuffix(e.target.value)} placeholder="apps.example.test"/></Field>
    </>}
@@ -115,7 +148,7 @@ function CredentialsForm({user,policy,close,saved}:{user:string;policy:Policy|nu
  </Drawer>;
 }
 
-function PolicyPanel({policy:p,rows,rotate,reload}:{policy:Policy;rows:Diff[];rotate:(p:Policy)=>void;reload:()=>Promise<void>}){
+function PolicyPanel({policy:p,targets,rows,rotate,reload}:{policy:Policy;targets:Targets;rows:Diff[];rotate:(p:Policy)=>void;reload:()=>Promise<void>}){
  const navigate=useNavigate();
  const [confirm,setConfirm]=useState<{mode:Mode;version:number}>();
  const action=useMutation({mutationFn:async (request:{mode:Mode;version:number}|'scan'|'plan')=>{
@@ -134,7 +167,9 @@ function PolicyPanel({policy:p,rows,rotate,reload}:{policy:Policy;rows:Diff[];ro
   <section className="card" aria-label="策略范围">
    <div className="card-header"><h2>{p.name}</h2><Badge tone={p.mode==='enabled'?'success':'neutral'}>{modeLabels[p.mode]}</Badge></div>
    <dl className="definition">
+    <dt>策略 ID</dt><dd><code>{p.id}</code></dd>
     <dt>集群与命名空间</dt><dd>{p.endpoint} · <code>{p.namespace}</code></dd>
+    <dt>托管域名</dt><dd>{policyDomain(p,targets)}</dd>
     <dt>域名后缀</dt><dd>{p.suffix} · <Link to={'/domains/'+encodeURIComponent(p.domain_id)}>查看 {p.zone} 的解析</Link></dd>
     <dt>最近扫描</dt><dd>{formatTime(p.last_scan_at)} {p.job_id&&<Link to={'/jobs/'+p.job_id}>{scanning(p)?'正在扫描…':'查看任务'}</Link>}</dd>
     <dt>最近确认写入</dt><dd>{formatTime(p.last_sync_at)} {p.last_sync_plan_id&&<Link to={planLink(p.last_sync_plan_id)}>查看已写入的计划</Link>}</dd>
@@ -156,17 +191,19 @@ function PolicyPanel({policy:p,rows,rotate,reload}:{policy:Policy;rows:Diff[];ro
   </section>
   {canScan&&<DifferenceTable rows={rows} complete={!!p.scan_id} busy={scanning(p)}/>}
   <Confirm open={!!confirm} onClose={()=>{if(!action.isPending){setConfirm(undefined);action.reset();}}} title={confirm?'将「'+p.name+'」切换为'+modeLabels[confirm.mode]+'？':''}
-   description={confirm?modeHelp[confirm.mode]+' 旧扫描和未执行的计划将失效。':''} pending={action.isPending} error={action.error}
+   description={confirm&&<><PolicyScope policy={p} targets={targets}/>{modeHelp[confirm.mode]} 旧扫描和未执行的计划将失效。</>}
+   confirmLabel={confirm&&confirmLabels[confirm.mode]} danger={confirm?.mode==='retired'} pending={action.isPending} error={action.error}
    onConfirm={()=>{if(confirm)action.mutate(confirm);}}/>
  </>;
 }
 
 function DifferenceTable({rows,complete,busy}:{rows:Diff[];complete:boolean;busy:boolean}){
+ const startRef=useRef<HTMLElement>(null);
  const [kind,setKind]=useState('');
  const [page,setPage]=useState(1);
  const filtered=kind?rows.filter(row=>row.kind===kind):rows;
  const current=Math.min(page,Math.max(1,Math.ceil(filtered.length/25)));
- return <section aria-label="扫描结果">
+ return <section ref={startRef} tabIndex={-1} className="cluster-results" aria-label="扫描结果">
   <div className="toolbar"><h2>记录差异</h2>
    <select aria-label="筛选差异" value={kind} onChange={e=>{setKind(e.target.value);setPage(1);}}>
     <option value="">全部记录组（{rows.length}）</option>{Object.entries(kindLabels).map(([value,label])=><option key={value} value={value}>{label}（{rows.filter(row=>row.kind===value).length}）</option>)}
@@ -180,7 +217,7 @@ function DifferenceTable({rows,complete,busy}:{rows:Diff[];complete:boolean;busy
      <td data-label="状态与说明"><Badge tone={tone[row.kind]}>{kindLabels[row.kind]}</Badge><span className="cell-secondary">{row.reason}</span></td>
     </tr>)}</tbody>
    </table></div>
-   {filtered.length>25&&<Pagination page={current} pageSize={25} total={filtered.length} onPage={setPage}/>}
+   {filtered.length>25&&<Pagination startRef={startRef} page={current} pageSize={25} total={filtered.length} onPage={setPage}/>}
   </>:<EmptyState title={busy?'正在读取集群和 DNS':!complete?'尚无完整扫描结果':kind?'当前筛选没有记录':'没有符合后缀的记录'} description={complete?'可调整筛选或检查 Ingress 主机名。':'点击重新扫描查看差异。扫描期间不会写入 DNS。'}/>}</div>
   <p className="sub cluster-note">人工记录、外部控制器和 UID 冲突不会进入计划。来源消失仅提示复核，不会自动删除 DNS。</p>
  </section>;

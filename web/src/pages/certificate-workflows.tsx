@@ -1,4 +1,4 @@
-import {useId,useState} from 'react';
+import {useId,useLayoutEffect,useRef,useState} from 'react';
 import {useQuery,useMutation} from '@tanstack/react-query';
 import {Link} from 'react-router-dom';
 import {ArrowDown,ArrowUp,Download,GitBranch,Plus,RefreshCw,Trash2} from 'lucide-react';
@@ -24,6 +24,16 @@ const reference=(o?:Resource)=>({target_id:o?.id,target_version:o?.version});
 const hasTarget=(kind:Kind)=>['verify','deploy','notify'].includes(kind);
 const canFail=(kind:Kind)=>['verify','deploy','renew','issue'].includes(kind);
 const newNode=(id:number,kind:Kind,next?:number):Node=>({id,kind,next,...(kind==='condition'?{days:30}:kind==='wait'?{seconds:60}:{})});
+function distinctResources(resources:Resource[]){
+ const counts=new Map<string,number>();
+ const key=(resource:Resource)=>resource.kind+'/'+resource.name;
+ for(const r of resources)counts.set(key(r),(counts.get(key(r))??0)+1);
+ return resources.map(r=>counts.get(key(r))===1?r:{...r,name:r.name+' · '+r.id});
+}
+function focusInView(target:HTMLElement|null,block:ScrollLogicalPosition='center'){
+ target?.focus({preventScroll:true});
+ target?.scrollIntoView?.({block,inline:'nearest'});
+}
 function template(cert:Resource,resources:Resource[],type:string):Definition{
  const [first,second]=optionsFor(resources,'deploy',cert.id);
  const [channel]=optionsFor(resources,'notify',cert.id);
@@ -61,7 +71,7 @@ function WorkflowCanvas({nodes,resources,selected,onSelect}:{nodes:Node[];resour
   <div className="cw-bar"><h3>流程画布</h3><small>选择节点查看参数</small></div>
   <div className="cw-legend"><span>通过 / 命中</span><span>未命中</span><span>失败通知</span></div>
   <div className="cw-scroll"><div className="cw-graph" style={{height:nodes.length*90}}>
-   <svg aria-hidden="true" width="284" height={nodes.length*90}>
+   <svg aria-hidden="true" width="100%" height={nodes.length*90} viewBox={'0 0 284 '+nodes.length*90} preserveAspectRatio="none">
     <defs>{['next','otherwise','on_failure'].map(edge=><marker id={marker+'-'+edge} key={edge} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><polygon className={edge} points="0,0 8,4 0,8"/></marker>)}</defs>
     {edges}
    </svg>
@@ -75,11 +85,38 @@ function edgeText(n:Node){
  const path=(id?:number)=>id?'#'+id:'结束';
  return (n.kind==='condition'?`命中 → ${path(n.next)} · 未命中 → ${path(n.otherwise)}`:`→ ${path(n.next)}`)+(n.on_failure?' · 失败 → #'+n.on_failure:'');
 }
-function WorkflowEditor({definition,resources,onChange}:{definition:Definition;resources:Resource[];onChange?:(nodes:Node[])=>void}){
+function WorkflowEditor({definition,resources,pending,onChange}:{definition:Definition;resources:Resource[];pending:boolean;onChange?:(nodes:Node[])=>void}){
  const nodes=definition.nodes;
  const [chosen,choose]=useState(nodes[0].id);
  const node=nodes.find(n=>n.id===chosen)??nodes[0];
  const index=nodes.indexOf(node);
+ const editor=useRef<HTMLFieldSetElement>(null);
+ const nodeType=useRef<HTMLSelectElement>(null);
+ const focusNewNode=useRef(false);
+ useLayoutEffect(()=>{
+  // Scroll the two panes independently so revealing a node never moves the whole page.
+  const panes=editor.current?.querySelectorAll<HTMLElement>('.cw-scroll,.cw-sequence ol');
+  function revealSelection(){
+   panes?.forEach(pane=>{
+    const selected=pane.querySelector('button[aria-pressed=true]');
+    if(!selected)return;
+    const box=selected.getBoundingClientRect();
+    const top=pane.getBoundingClientRect().top+pane.clientTop;
+    const bottom=top+pane.clientHeight;
+    if(box.top<top)pane.scrollTop+=Math.floor(box.top-top);
+    else if(box.bottom>bottom)pane.scrollTop+=Math.ceil(box.bottom-bottom);
+   });
+  }
+  revealSelection();
+  if(focusNewNode.current){
+   focusNewNode.current=false;
+   focusInView(nodeType.current,'nearest');
+  }
+  if(typeof ResizeObserver==='undefined')return;
+  const observer=new ResizeObserver(revealSelection);
+  panes?.forEach(pane=>observer.observe(pane));
+  return ()=>observer.disconnect();
+ },[node.id,index,nodes.length]);
  const options=optionsFor(resources,node.kind,definition.certificate_id);
  const update=(n:Node)=>onChange?.(nodes.map(o=>o.id===node.id?n:o));
  const move=(delta:number)=>{
@@ -91,6 +128,7 @@ function WorkflowEditor({definition,resources,onChange}:{definition:Definition;r
  const add=()=>{
   const id=Math.max(...nodes.map(n=>n.id))+1;
   const next=nodes.map(n=>n===node?{...n,next:id}:n);
+  focusNewNode.current=true;
   next.splice(index+1,0,newNode(id,'wait',node.next));onChange?.(next);choose(id);
  };
  const remove=()=>{
@@ -103,7 +141,7 @@ function WorkflowEditor({definition,resources,onChange}:{definition:Definition;r
    {nodes.filter(n=>n.id!==node.id&&(name!=='on_failure'||n.kind==='notify'&&!n.next)).map(n=><option key={n.id} value={n.id}>#{n.id} {kinds[n.kind]}</option>)}
   </select>
  </Field>;
- return <div className="cw-editor">
+ return <fieldset className="cw-editor" aria-label="工作流节点" ref={editor} disabled={pending}>
   <WorkflowCanvas nodes={nodes} resources={resources} selected={node.id} onSelect={choose}/>
   <section className="cw-sequence" aria-label="节点列表">
    <div className="cw-bar"><h3>顺序列表 · {nodes.length}</h3>{onChange&&<Button onClick={add} disabled={nodes.length>=64}><Plus size={15}/>在当前节点后添加</Button>}</div>
@@ -117,12 +155,12 @@ function WorkflowEditor({definition,resources,onChange}:{definition:Definition;r
    </div>}</div>
    {!onChange?<p>{summarize(node,resources)} · {edgeText(node)}</p>:<>
     <div className="cw-fields">
-     <Field label="节点类型"><select value={node.kind} onChange={e=>update(newNode(node.id,e.target.value as Kind,node.next))}>
+     <Field label="节点类型"><select ref={nodeType} value={node.kind} onChange={e=>update(newNode(node.id,e.target.value as Kind,node.next))}>
       {Object.entries(kinds).map(([key,name])=><option value={key} key={key}>{name}</option>)}
      </select></Field>
      {node.kind==='condition'&&<Field label="剩余天数不超过"><input type="number" min="1" max="365" value={node.days} onChange={e=>update({...node,days:Number(e.target.value)})}/></Field>}
      {node.kind==='wait'&&<Field label="等待秒数"><input type="number" min="1" max="604800" value={node.seconds} onChange={e=>update({...node,seconds:Number(e.target.value)})}/></Field>}
-     {hasTarget(node.kind)&&<Field label={node.kind==='notify'?'通知渠道':'部署目标'}><select value={node.target_id??''} onChange={e=>update({...node,...reference(options.find(o=>o.id===e.target.value))})}>
+     {hasTarget(node.kind)&&<Field label={node.kind==='notify'?'通知渠道':'部署目标'} showSelection><select value={node.target_id??''} onChange={e=>update({...node,...reference(options.find(o=>o.id===e.target.value))})}>
       <option value="">请选择</option>{options.map(o=><option value={o.id} key={o.id}>{o.name} · v{o.version}</option>)}
      </select></Field>}
      {edge('next',node.kind==='condition'?'命中后':'下一节点')}
@@ -133,7 +171,7 @@ function WorkflowEditor({definition,resources,onChange}:{definition:Definition;r
     {node.kind==='verify'&&<p className="sub">请先在<Link to={'/certificate-checks?deployment_id='+(node.target_id??'')}>证书核验</Link>启用目标。核验只读取本次部署回执。</p>}
    </>}
   </section>
- </div>;
+ </fieldset>;
 }
 function Steps({steps}:{steps:Step[]}){
  return <ol className="cw-steps">{steps.map((s,i)=><li key={i}>
@@ -151,6 +189,8 @@ function WorkflowWorkspace({catalog,certificateID,refresh}:{catalog:Catalog;cert
  const runs=catalog.runs.filter(r=>r.certificate_id===certificateID);
  const busy=runs.some(active);
  const [versionID,setVersionID]=useState(published?.id??versions[0]?.id??'');
+ const versionSelect=useRef<HTMLSelectElement>(null);
+ const previewTitle=useRef<HTMLHeadingElement>(null);
  const version=versions.find(v=>v.id===versionID);
  const [draft,setDraft]=useState<Definition|undefined>(()=>!version&&certificate?template(certificate,resources,'renew'):undefined);
  const [takeover,setTakeover]=useState<boolean>();
@@ -159,6 +199,9 @@ function WorkflowWorkspace({catalog,certificateID,refresh}:{catalog:Catalog;cert
  const definition=draft??version?.definition;
  const automatic=!!(definition?.nodes[0]?.kind==='condition'&&(takeover??version?.automatic??false));
  const preview=useMutation({mutationFn:(d:Definition)=>apiOperation('post_api_v1_certificate_workflows_preview',{params:{},json:d})});
+ useLayoutEffect(()=>{
+  if(preview.data)focusInView(previewTitle.current);
+ },[preview.data]);
  const save=useMutation({mutationFn:(d:Definition)=>apiOperation('post_api_v1_certificate_workflows',{params:{},json:d}),onSuccess:async saved=>{
   await refresh();setVersionID(saved.id);setDraft(undefined);setTakeover(undefined);setNotice('草稿 v'+saved.version+' 已保存。');
  }});
@@ -174,7 +217,10 @@ function WorkflowWorkspace({catalog,certificateID,refresh}:{catalog:Catalog;cert
    const current=resources.find(o=>o.id===n.target_id);return current?{...n,...reference(current)}:n;
   })});
  }
- function confirm(title:string,description:string,execute:Action['execute']){change.reset();setAction({title,description,execute})}
+ function confirm(title:string,description:string,execute:Action['execute']){
+  change.reset();
+  setAction({title,description:'当前证书为“'+(certificate?.name??certificateID)+'”。'+description,execute});
+ }
  function publish(v:Version){
   const title=v.state==='disabled'?'切换到此版本':v.state==='published'?'切换调度方式':'发布版本';
   const owner=automatic?'工作流将接管这张证书的续期和所有关联目标的自动部署，仅执行流程中列出的节点。':'原有续期及自动部署配置继续生效，工作流只能手动执行。';
@@ -188,7 +234,7 @@ function WorkflowWorkspace({catalog,certificateID,refresh}:{catalog:Catalog;cert
   <section className="cw-panel">
    <div className="cw-bar"><h2>流程版本</h2><Badge tone={published?.automatic?'success':'neutral'}>{published?.automatic?'工作流自动接管 · v'+published.version:'原有调度'}</Badge></div>
    <div className="cw-fields">
-    <Field label="查看版本"><select disabled={pending||versions.length===0} value={versionID} onChange={e=>select(e.target.value)}>
+    <Field label="查看版本"><select ref={versionSelect} disabled={pending||versions.length===0} value={versionID} onChange={e=>select(e.target.value)}>
      {!versions.length&&<option value="">尚未保存</option>}
      {versions.map(v=><option key={v.id} value={v.id}>v{v.version} · {states[v.state]} · {formatTime(v.created_at)}</option>)}
     </select></Field>
@@ -205,7 +251,7 @@ function WorkflowWorkspace({catalog,certificateID,refresh}:{catalog:Catalog;cert
       <a href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(definition,null,2))} download={'workflow-'+certificateID+'.json'}><Download size={14} aria-hidden="true"/> 导出定义</a>
      </div>
     </div>
-    <WorkflowEditor key={(draft?'edit':'view')+versionID} resources={resources} definition={definition} onChange={draft&&!pending?nodes=>edit({...draft,nodes}):undefined}/>
+    <WorkflowEditor key={(draft?'edit':'view')+versionID} resources={resources} definition={definition} pending={pending} onChange={draft?nodes=>edit({...draft,nodes}):undefined}/>
     <div className="cw-bar">
      <div className="toolbar-group">
       {certificate&&<Button pending={preview.isPending} disabled={pending} onClick={()=>preview.mutate(definition)}>试跑并比较</Button>}
@@ -223,7 +269,7 @@ function WorkflowWorkspace({catalog,certificateID,refresh}:{catalog:Catalog;cert
     </div>
     <p className="sub">试跑按当前证书和外部操作成功的假设预览，不下单、不部署、不通知。以临期条件开头的版本可按证书接管调度。</p>
     {busy&&<p className="sub">已有未结束的执行。完成或取消后才能切换调度、发布或重新执行。</p>}
-    {preview.data&&<div className="cw-preview" aria-live="polite"><h3>试跑顺序</h3><Steps steps={preview.data.steps??[]}/><h3>与当前发布版本相比</h3><p>{preview.data.changes?.join('、')||'节点和资源版本未变更'}</p></div>}
+    {preview.data&&<div className="cw-preview" aria-live="polite"><h3 ref={previewTitle} tabIndex={-1}>试跑顺序</h3><p>{certificate?.name??certificateID}</p><Steps steps={preview.data.steps??[]}/><h3>与当前发布版本相比</h3><p>{preview.data.changes?.join('、')||'节点和资源版本未变更'}</p></div>}
     {(preview.error||save.error)&&<ErrorState inline error={preview.error??save.error}/>}
     {notice&&<p role="status">{notice}</p>}
    </>}
@@ -233,7 +279,7 @@ function WorkflowWorkspace({catalog,certificateID,refresh}:{catalog:Catalog;cert
    {runs.map(r=><article className="cw-run" key={r.id}>
     <div className="cw-bar"><div className="toolbar-group">
      <Badge tone={r.state==='succeeded'?'success':r.state==='running'?'neutral':'warning'}>{states[r.state]}</Badge>
-     <Button disabled={pending} onClick={()=>select(r.workflow_id)}>查看 v{r.version}</Button><small>{formatTime(r.created_at)}</small>
+     <Button disabled={pending} onClick={()=>{select(r.workflow_id);focusInView(versionSelect.current)}}>查看 v{r.version}</Button><small>{formatTime(r.created_at)}</small>
     </div>
     <div className="toolbar-group">
      {r.state==='running'&&<Button disabled={pending} onClick={()=>confirm('暂停执行','在当前检查点暂停。若写入任务正在进行，请等它结束后重试。等待计时和只读核验会继续。',()=>api('/certificate-workflow-runs/'+r.id+'/pause',{method:'POST',json:{revision:r.revision}}))}>暂停执行</Button>}
@@ -250,7 +296,7 @@ function WorkflowWorkspace({catalog,certificateID,refresh}:{catalog:Catalog;cert
 export default function CertificateWorkflowsPage(){
  const [chosen,setChosen]=useState('');
  const query=useQuery({queryKey:['certificate-workflows'],queryFn:async({signal}):Promise<Catalog>=>{const data=await apiOperation('get_api_v1_certificate_workflows',{params:{},signal});return {resources:data.resources??[],versions:data.versions??[],runs:data.runs??[]}},refetchInterval:q=>q.state.data?.runs.some(active)?5000:30000});
- const catalog=query.data;
+ const catalog=query.data&&{...query.data,resources:distinctResources(query.data.resources)};
  const names=new Map(catalog?.resources.filter(o=>o.kind==='certificates').map(o=>[o.id,o.name]));
  catalog?.versions.forEach(v=>{if(!names.has(v.certificate_id))names.set(v.certificate_id,'历史证书 · '+v.certificate_id)});
  const certificateID=names.has(chosen)?chosen:[...names.keys()][0];
@@ -258,7 +304,7 @@ export default function CertificateWorkflowsPage(){
   <PageHeader title="证书工作流" description="按证书编排签发、部署、核验和通知。每次执行都保留独立版本和节点记录。" action={<Button pending={query.isFetching} onClick={()=>query.refetch()}><RefreshCw size={16}/>刷新</Button>}/>
   <LoadingBoundary pending={query.isPending} error={query.error} retry={()=>query.refetch()}>
    {catalog&&!query.error&&(certificateID?<>
-    <section className="cw-picker"><GitBranch size={19} aria-hidden="true"/><Field label="关联证书"><select value={certificateID} onChange={e=>setChosen(e.target.value)}>{[...names].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></Field><Link to="/objects/certificates">管理证书</Link></section>
+    <section className="cw-picker"><GitBranch size={19} aria-hidden="true"/><Field label="关联证书" showSelection><select value={certificateID} onChange={e=>setChosen(e.target.value)}>{[...names].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></Field><Link to="/objects/certificates">管理证书</Link></section>
     <WorkflowWorkspace key={certificateID} catalog={catalog} certificateID={certificateID} refresh={query.refetch}/>
    </>:<EmptyState title="还没有可用的证书" description="先创建或启用一张证书，再按版本编排工作流。" action={<Link to="/objects/certificates">管理证书</Link>}/>) }
   </LoadingBoundary>

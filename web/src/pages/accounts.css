@@ -1,0 +1,7 @@
+.account-table .row-actions .actions {justify-content:flex-end}
+
+@container results (width > 860px) {
+  .account-table td.account-provider[data-label] {min-width:10em}
+  .account-table .account-created {white-space:nowrap}
+  .account-table .row-actions .actions {flex-wrap:nowrap;min-width:max-content}
+}

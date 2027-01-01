@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Link,useSearchParams} from 'react-router-dom';
 import {RefreshCw,Settings2,ShieldCheck} from 'lucide-react';
@@ -115,6 +115,7 @@ function TargetChecks({id}:{id:string}){
 
 function DeploymentSelector(){
  const [params,setParams]=useSearchParams();
+ const startRef=useRef<HTMLDivElement>(null);
  const requested=params.get('deployment_id')??'';
  const page=Math.max(1,Number(params.get('page'))||1);
  const size=50;
@@ -123,16 +124,23 @@ function DeploymentSelector(){
  const outside=!!requested&&!!list.data&&!items.some(item=>item.id===requested);
  const single=useQuery({queryKey:['certificate-check-target',requested],enabled:outside,queryFn:({signal})=>api<ResourceObject>('/objects/deployments/'+encodeURIComponent(requested),{signal}),retry:false,gcTime:0});
  const selected=requested||items[0]?.id;
- if(list.error)return <ErrorState error={list.error} retry={()=>list.refetch()}/>;
- if(!list.data)return <InlinePending>正在读取部署目标</InlinePending>;
- if(!selected)return <EmptyState title="暂无部署目标" description="先创建部署任务，再按目标启用证书核验。" action={<Link to="/objects/deployments">管理部署任务</Link>}/>;
+ const targets=outside&&single.data?[single.data,...items]:items;
+ const options=targets.map(({id,name,data})=>({id,label:[name,data?.provider].filter(Boolean).join(' · ')||id}));
+ const total=list.data?.pagination?.total;
+ const notice=list.error?<ErrorState error={list.error} retry={()=>list.refetch()}/>:
+  !list.data?<InlinePending>正在读取部署目标</InlinePending>:
+  !selected?<EmptyState title="暂无部署目标" description="先创建部署任务，再按目标启用证书核验。" action={<Link to="/objects/deployments">管理部署任务</Link>}/>:null;
  return <>
-  <Field label="部署目标"><select value={selected} onChange={e=>setParams({deployment_id:e.target.value,page:String(page)})}>
-   {outside&&<option value={requested}>{single.data?.name??requested}</option>}
-   {items.map(item=><option key={item.id} value={item.id}>{item.name}{item.data.provider?' · '+item.data.provider:''}</option>)}
-  </select></Field>
-  {(list.data.pagination?.total??0)>size&&<Pagination page={page} total={list.data.pagination?.total} pageSize={size} onPage={n=>setParams({page:String(n)})}/>}
-  {outside&&single.error?<ErrorState error={single.error} retry={()=>single.refetch()}/>:<TargetChecks key={selected} id={selected}/>}
+  <div className="check-targets" role="group" aria-label="选择部署目标" ref={startRef} tabIndex={-1}>
+   {notice??<>
+    <Field label="部署目标" showSelection><select value={selected} onChange={e=>setParams({deployment_id:e.target.value,page:String(page)})}>
+     {outside&&!single.data&&<option value={requested}>{requested}</option>}
+     {options.map(({id,label})=><option key={id} value={id}>{options.some(other=>other.id!==id&&other.label===label)?label+' · '+id:label}</option>)}
+    </select></Field>
+    {(total??0)>size&&<Pagination startRef={startRef} page={page} total={total} pageSize={size} onPage={n=>setParams({page:String(n)})}/>}
+   </>}
+  </div>
+  {!notice&&(outside&&single.error?<ErrorState error={single.error} retry={()=>single.refetch()}/>:<TargetChecks key={selected} id={selected}/>)}
  </>;
 }
 

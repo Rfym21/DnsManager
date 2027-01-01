@@ -22,10 +22,11 @@ export function ListToolbar(props:Props){
         aria-label={count?`${label}，已启用 ${count} 项`:label} onClick={()=>setOpen(!open)}>
         {count?<span>{count}</span>:<SlidersHorizontal size={16}/>}筛选
       </Button>
-      <div id={id} className="filter-fields">{props.children}</div>
+      {/* Keep a focused desktop filter visible if its container narrows. */}
+      <div id={id} className="filter-fields" onFocus={()=>setOpen(true)}>{props.children}</div>
       {'refresh' in props?
         <Button className="filter-action" aria-label="刷新" onClick={props.refresh} pending={props.pending}>
-          {!props.pending&&<RefreshCw size={16}/>}<span>刷新</span>
+          <RefreshCw size={16}/><span>刷新</span>
         </Button>:
         <Button className="filter-action" aria-label="清除筛选" onClick={props.clear}><X size={16}/><span>清除筛选</span></Button>}
       {props.actions&&<div className="filter-actions">{props.actions}</div>}

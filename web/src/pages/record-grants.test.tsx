@@ -5,17 +5,17 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {AuthProvider} from '../lib/context';
 import RecordGrants from './record-grants';
 
-function openEditor(role='admin'){
+function openEditor(role='admin',name='example.test'){
   const requests:string[]=[];
   const writes:{rules:unknown[];restore_domain:boolean;revision:string}[]=[];
-  const domain={id:'zone-one',name:'example.test',account_id:'first'};
+  const domain={id:'zone-one',name,account_id:'first-12345678',provider:'cloudflare'};
   let data={user_id:'member',domain_id:'zone-one',revision:'v1',permissions:['dns:read','dns:write'],rules:[] as unknown[],restricted:false,external:false};
   vi.stubGlobal('fetch',async (input:string,options:RequestInit)=>{
     const path=input.replace('/api/v1','');requests.push(path);
     if(path==='/auth/me')return Response.json({user:{id:'actor',role}});
     if(path==='/users')return Response.json({items:[{id:'actor',role:'admin'},{id:'member',username:'alice',role:'restricted',enabled:true}]});
-    if(path==='/domains')return Response.json({items:[domain,{...domain,id:'zone-two',account_id:'second'}]});
-    if(path==='/accounts')return Response.json({items:[{id:'first',name:'账户甲'},{id:'second',name:'账户乙'}]});
+    if(path==='/domains')return Response.json({items:[domain,{...domain,id:'zone-two',account_id:'second-12345678'}]});
+    if(path==='/accounts')return Response.json({items:[{id:'first-12345678',name:'托管账户'},{id:'second-12345678',name:'托管账户'}]});
     if(path==='/users/member/record-grants/zone-one'){
       if(options.method==='PUT'){
         const body=JSON.parse(String(options.body));writes.push(body);
@@ -23,7 +23,7 @@ function openEditor(role='admin'){
       }
       return Response.json(data);
     }
-    if(path==='/users/member/record-grants/zone-two')return Response.json({...data,domain_id:'zone-two',revision:'other',external:true,rules:[],permissions:[]});
+    if(path==='/users/member/record-grants/zone-two')return Response.json({...data,domain_id:'zone-two',external:true,rules:[],permissions:[]});
     throw new Error(path);
   });
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
@@ -32,6 +32,51 @@ function openEditor(role='admin'){
 }
 
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+
+it('连续新增时聚焦新规则的主机名，编辑已有字段时保留焦点',async()=>{
+  openEditor();
+  const add=await screen.findByRole('button',{name:'添加规则'});
+  for(let i=1;i<=5;i++){
+    fireEvent.click(add);
+    const rule=within(screen.getByRole('group',{name:'规则 '+i}));
+    const host=rule.getByLabelText('主机名');
+    expect(host).toHaveFocus();
+    fireEvent.change(host,{target:{value:i===5?'host1':'host'+i}});
+    fireEvent.click(rule.getByLabelText('A'));
+  }
+  expect(screen.getByText(/主机和记录类型有重叠/)).toHaveClass('grant-warning');
+  const first=screen.getAllByLabelText('主机名')[0];
+  first.focus();
+  fireEvent.change(first,{target:{value:'updated'}});
+  expect(first).toHaveFocus();
+  expect(screen.queryByText(/主机和记录类型有重叠/)).toBeNull();
+});
+
+it('同平台同名长域名切换后，选项回显、预览和确认均标明当前账户',async()=>{
+  const name='service-'.repeat(7)+'api.'+'production-'.repeat(5)+'edge.example.test';
+  const {writes}=openEditor('admin',name);
+  const first=name+' · cloudflare · 托管账户 · first-12345678';
+  const second=name+' · cloudflare · 托管账户 · second-12345678';
+  const selected={selector:'.field-selection > span'};
+  expect(await screen.findByText(first,selected)).toBeVisible();
+  expect(screen.getByText('alice',selected)).toBeVisible();
+  const domain=screen.getByLabelText('域名与账户');
+  fireEvent.change(domain,{target:{value:'zone-two'}});
+  expect(await screen.findByText(second,selected)).toBeVisible();
+  expect(screen.queryByText(first,selected)).toBeNull();
+  const preview=await screen.findByRole('region',{name:'生效权限预览'});
+  expect(preview).toHaveTextContent('alice · '+second);
+  fireEvent.click(within(preview).getByText('撤销全部记录权限'));
+  const dialog=await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('alice · '+second);
+  fireEvent.click(within(dialog).getByText('取消'));
+  fireEvent.click(screen.getByText('添加规则'));
+  fireEvent.change(screen.getByLabelText('主机名'),{target:{value:'staging'}});
+  fireEvent.change(domain,{target:{value:'zone-one'}});
+  expect(await screen.findByText(first,selected)).toBeVisible();
+  expect(screen.queryByDisplayValue('staging')).toBeNull();
+  expect(writes).toEqual([]);
+});
 
 it('预览替换整域的范围，取消后不写入，保存和撤销都绑定版本',async()=>{
   const {writes}=openEditor();
@@ -71,7 +116,7 @@ it('跨账户切换同名域名时丢弃草稿，外部账户没有权限上限�
   fireEvent.change(screen.getByLabelText('主机名'),{target:{value:'*.dev'}});
   expect(screen.getByRole('option',{name:'此主机及所有下级'})).toBeDisabled();
   fireEvent.change(screen.getByLabelText('域名与账户'),{target:{value:'zone-two'}});
-  await screen.findByText(/缺少读取权限/);
+  expect(await screen.findByText(/缺少读取权限/)).toHaveClass('grant-warning');
   expect(requests).toContain('/users/member/record-grants/zone-two');
   expect(screen.queryByDisplayValue('*.dev')).toBeNull();
   expect(writes).toEqual([]);

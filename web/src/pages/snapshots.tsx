@@ -1,5 +1,5 @@
-import {useEffect,useState} from 'react';
-import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
+import {useEffect,useRef,useState} from 'react';
+import {keepPreviousData,useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Camera,GitCompare,RefreshCw,Settings2} from 'lucide-react';
 import {Link,useNavigate,useSearchParams} from 'react-router-dom';
 import {toast} from 'sonner';
@@ -30,6 +30,7 @@ const jobLabel:Record<string,string>={running:'正在采集',queued:'等待采�
 const active=(state?:string)=>!state||['queued','running','retry'].includes(state);
 const future=(value:string)=>Date.parse(value)>Date.now();
 const localDate=(value:Date)=>new Date(value.getTime()-value.getTimezoneOffset()*60000).toISOString().slice(0,16);
+const domainTitle=(domain:Domain)=>[domain.name,domain.provider,domain.account_id].join(' · ');
 
 function GroupStatus({group}:{group:Group}){
   const status=group.public_status;
@@ -60,7 +61,7 @@ function DiffDrawer({path,dialog,close}:{path:string;dialog:Extract<DialogState,
           <dd>{group[side]?.length?group[side].map((value,i)=><code key={i}>{value}</code>):'无记录'}</dd>
         </div>)}</dl>
       </article>)}
-      <Pagination page={page} total={query.data?.pagination?.total} pageSize={pageSize} onPage={setPage}/>
+      <Pagination page={page} total={query.data?.pagination?.total} pageSize={pageSize} onPage={setPage} resetDrawer/>
     </>}
   </Drawer>;
 }
@@ -117,7 +118,7 @@ function Alerts({alerts,manage,open}:{alerts:Alert[];manage:boolean;open:(d:Dial
   const visible=showClosed?alerts:pending;
   return <section className="card">
     <div className="card-header"><h2>配置变更告警 · 待处理 {pending.length}</h2>
-      <label className="actions"><input type="checkbox" checked={showClosed} onChange={e=>setShowClosed(e.target.checked)}/>包含已结束</label>
+      <label className="snapshot-check"><input type="checkbox" checked={showClosed} onChange={e=>setShowClosed(e.target.checked)}/>包含已结束</label>
     </div>
     {!visible.length&&<p>没有匹配的告警。设定基线后，后续采集将跟踪云端配置的变化。</p>}
     {visible.slice(0,all?visible.length:5).map(alert=>{
@@ -150,11 +151,13 @@ function SnapshotHistory({domain}:{domain:Domain}){
   const path=base+'/snapshots';
   const client=useQueryClient();
   const navigate=useNavigate();
+  const startRef=useRef<HTMLHeadingElement>(null);
   const [page,setPage]=useState(1);
   const [selected,setSelected]=useState<Snapshot[]>([]);
   const [dialog,setDialog]=useState<DialogState>();
   const [jobID,setJobID]=useState('');
   const timeline=useQuery({queryKey:['snapshots',path,page],queryFn:({signal})=>api<Timeline>(path+queryString({page,page_size:pageSize}),{signal,cache:'no-store'}),retry:false,gcTime:0,staleTime:0,
+    placeholderData:keepPreviousData,
     refetchInterval:q=>!q.state.error&&q.state.data?.items?.some(item=>item.status==='collecting')?5000:false});
   const job=useQuery({queryKey:['snapshotJob',jobID],queryFn:({signal})=>api<{job:Job}>('/jobs/'+encodeURIComponent(jobID),{signal,cache:'no-store'}),enabled:!!jobID,gcTime:0,retry:false,
     refetchInterval:q=>!q.state.error&&active(q.state.data?.job.state)?2000:false});
@@ -179,7 +182,8 @@ function SnapshotHistory({domain}:{domain:Domain}){
   if(!data)return <InlinePending>正在读取快照</InlinePending>;
   const policy=data.policy;
   const baseline=policy.baseline_id;
-  const rows=data.items??[];
+  const paging=timeline.isPlaceholderData;
+  const rows=paging?[]:data.items??[];
   const busy=mutation.isPending;
   const running=!!jobID&&active(state)&&!job.error;
   const form={pending:busy,error:mutation.error,close};
@@ -209,16 +213,16 @@ function SnapshotHistory({domain}:{domain:Domain}){
       {job.error&&<ErrorState inline error={job.error} retry={()=>job.refetch()}/>}
     </section>
     <Alerts alerts={data.alerts??[]} manage={data.can_manage} open={open}/>
-    <section className="card">
+    <section className="card snapshot-timeline" aria-busy={paging}>
       <div className="card-header">
-        <div><h2>快照时间线</h2><p>勾选两个完整版本，按采集顺序比较。可以跨页选择。</p></div>
+        <div><h2 ref={startRef} tabIndex={-1}>快照时间线</h2><p>勾选两个完整版本，按采集顺序比较。可以跨页选择。</p></div>
         <div className="toolbar-group">
           {!!selected.length&&<Button variant="ghost" onClick={()=>setSelected([])}>清空选择</Button>}
           <Button disabled={selected.length!==2} onClick={()=>compare(selected[0].id,selected[1].id,'版本 '+selected[0].generation+' 至版本 '+selected[1].generation)}><GitCompare size={16}/>对比两版</Button>
         </div>
       </div>
       {!!selected.length&&<p aria-live="polite">已选 {selected.map(item=>'版本 '+item.generation).join('、')}</p>}
-      {!rows.length&&<EmptyState title="还没有快照" description={data.can_manage?'手动采集一次，确认结果后可设为基线。':'请管理员在本域采集快照。'}/>}
+      {paging?<InlinePending>正在读取快照</InlinePending>:!rows.length&&<EmptyState title="还没有快照" description={data.can_manage?'手动采集一次，确认结果后可设为基线。':'请管理员在本域采集快照。'}/>}
       {rows.map(item=>{
         const complete=item.status==='complete';
         const checked=selected.some(value=>value.id===item.id);
@@ -226,8 +230,10 @@ function SnapshotHistory({domain}:{domain:Domain}){
         return <article className="snapshot-entry" key={item.id}>
           <div className="snapshot-meta">
             <div className="toolbar-group">
-              {complete&&<input type="checkbox" aria-label={'选择版本 '+item.generation} checked={checked} disabled={selected.length===2&&!checked} onChange={()=>setSelected(checked?selected.filter(v=>v.id!==item.id):[...selected,item].sort((a,b)=>a.generation-b.generation))}/>}
-              <strong>版本 {item.generation}</strong>
+              {complete?<label className="snapshot-check">
+                <input type="checkbox" aria-label={'选择版本 '+item.generation} checked={checked} disabled={selected.length===2&&!checked} onChange={()=>setSelected(checked?selected.filter(v=>v.id!==item.id):[...selected,item].sort((a,b)=>a.generation-b.generation))}/>
+                <strong>版本 {item.generation}</strong>
+              </label>:<strong>版本 {item.generation}</strong>}
               <Badge tone={complete?'success':item.status==='collecting'?'warning':'error'}>{complete?'完整':item.status==='collecting'?'采集中':'不完整'}</Badge>
               {item.id===baseline&&<Badge>当前基线</Badge>}{latest&&<Badge>最新完整</Badge>}
             </div>
@@ -240,13 +246,13 @@ function SnapshotHistory({domain}:{domain:Domain}){
           </div>}
         </article>;
       })}
-      <Pagination page={page} total={data.pagination?.total} pageSize={pageSize} onPage={setPage}/>
+      {!paging&&<Pagination page={page} total={data.pagination?.total} pageSize={pageSize} onPage={setPage} startRef={startRef}/>}
     </section>
     {dialog?.kind==='diff'&&<DiffDrawer dialog={dialog} path={path} close={close}/>}
     {dialog?.kind==='policy'&&data.can_manage&&<PolicyDrawer {...form} policy={dialog.policy} save={body=>submit({path:path+'/policy',body,success:'采集与通知设置已保存'})}/>}
     {dialog?.kind==='ignore'&&data.can_manage&&<IgnoreDrawer {...form} alert={dialog.alert} save={body=>submit({path:path+'/ignore',body,success:'忽略规则已更新'})}/>}
-    {dialog?.kind==='baseline'&&data.can_manage&&<Confirm open onClose={close} pending={busy} error={mutation.error} title="接受新基线" description={domain.name+' 将使用版本 '+dialog.snapshot.generation+' 作为基线。此操作会将该域未关闭的告警标记为已接受，DNS 记录保持原样。'} onConfirm={()=>submit({path:base+'/baselines',body:{snapshot_id:dialog.snapshot.id,generation:dialog.snapshot.generation,version:dialog.version},success:'已接受新基线'})}/>}
-    {dialog?.kind==='restore'&&data.can_restore&&<Confirm open onClose={close} pending={busy} error={mutation.error} title="生成恢复预览" description={'重新采集 '+domain.name+' 并与版本 '+dialog.snapshot.generation+' 对比。仅生成计划，后加记录不会自动删除。写入须在计划页另行确认。'} onConfirm={()=>submit({path:'/dns-plans',body:{mode:'restore',source_snapshot_id:dialog.snapshot.id,target_domain_id:domain.id}})}/>}
+    {dialog?.kind==='baseline'&&data.can_manage&&<Confirm open onClose={close} pending={busy} error={mutation.error} title="接受新基线" description={domainTitle(domain)+' 将使用版本 '+dialog.snapshot.generation+' 作为基线。此操作会将该域未关闭的告警标记为已接受，DNS 记录保持原样。'} onConfirm={()=>submit({path:base+'/baselines',body:{snapshot_id:dialog.snapshot.id,generation:dialog.snapshot.generation,version:dialog.version},success:'已接受新基线'})}/>}
+    {dialog?.kind==='restore'&&data.can_restore&&<Confirm open onClose={close} pending={busy} error={mutation.error} title="生成恢复预览" description={'重新采集 '+domainTitle(domain)+' 并与版本 '+dialog.snapshot.generation+' 对比。仅生成计划，后加记录不会自动删除。写入须在计划页另行确认。'} onConfirm={()=>submit({path:'/dns-plans',body:{mode:'restore',source_snapshot_id:dialog.snapshot.id,target_domain_id:domain.id}})}/>}
   </>;
 }
 
@@ -263,8 +269,8 @@ export default function Snapshots(){
     <PageHeader title="快照与异常变更" description="按托管账户保存完整版本，区分云端配置变化与公开解析差异。"/>
     {domains.isPending?<InlinePending/>:domains.error?<ErrorState error={domains.error} retry={()=>domains.refetch()}/>:<>
       <div className="snapshot-domain">
-        <Field label="托管域名"><select value={domain?.id??''} onChange={e=>setParams(e.target.value?{domainId:e.target.value}:{})}>
-          <option value="">选择域名与账户</option>{options.map(d=><option key={d.id} value={d.id}>{d.name} · {d.provider} · {d.account_id.slice(0,8)}</option>)}
+        <Field label="托管域名" showSelection><select value={domain?.id??''} onChange={e=>setParams(e.target.value?{domainId:e.target.value}:{})}>
+          <option value="">选择域名与账户</option>{options.map(d=><option key={d.id} value={d.id}>{domainTitle(d)}</option>)}
         </select></Field>
         {domain&&<div className="toolbar-group"><Link to={'/domains/'+encodeURIComponent(domain.id)}>解析记录</Link>{!domain.hidden&&<Link to={'/topology?domainId='+encodeURIComponent(domain.id)}>查看拓扑</Link>}</div>}
       </div>

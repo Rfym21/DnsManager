@@ -1,12 +1,15 @@
 .record-host {min-width:115px}
+.record-data .record-value {overflow:visible;text-overflow:clip}
+.record-data .btn {flex:none}
+.record-table .record-ttl {white-space:nowrap}
 @container results (width > 860px) {
-  .record-table .record-ttl {white-space:nowrap}
   .record-line {min-width:76px;max-width:120px;overflow-wrap:anywhere}
-  .record-data .cell-value {max-width:clamp(120px,100cqi - 770px,370px)}
+  .record-data .record-value {min-width:120px;max-width:clamp(120px,100cqi - 770px,370px)}
 }
 @container results (max-width:860px) {
   .record-table tbody tr {
-    grid-template-columns:auto auto minmax(0,1fr) auto auto;
+    /* The selection track collapses when a read-only row has no checkbox. */
+    grid-template-columns:max-content auto minmax(0,1fr) auto auto;
     grid-template-areas:
       "select type host host host"
       ". value value value value"
@@ -20,10 +23,20 @@
   .record-state {grid-area:status;justify-self:end;margin-left:12px}
   .record-data {grid-area:value;margin-right:-8px}
   .record-data .actions {flex-wrap:nowrap;justify-content:space-between}
-  .record-data .cell-value {white-space:normal;max-width:none;min-width:0}
-  .record-data .btn {flex:none}
+  .record-data .record-value {max-width:none;min-width:0}
   .record-line {grid-area:line}
   .record-ttl {grid-area:ttl;margin-left:8px}
   .record-table .mobile-label {margin-right:6px;color:var(--sub);font-size:12px}
   .record-actions {grid-area:actions;margin-right:-8px}
+}
+@container results (max-width:340px) {
+  .record-table tbody tr {
+    grid-template-areas:
+      "select type host host host"
+      ". value value value value"
+      ". line line line line"
+      ". ttl ttl ttl status"
+      ". actions actions actions actions";
+  }
+  .record-ttl {margin-left:0}
 }

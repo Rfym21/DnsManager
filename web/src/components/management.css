@@ -1,0 +1,12 @@
+.definition.management-identity {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0 0 20px;
+}
+.bulk-certificate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  flex: 1 1 18rem;
+  min-width: 0;
+}

@@ -5,15 +5,15 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {AuthProvider} from '../lib/context';
 import Snapshots from './snapshots';
 
-function setup({admin=true,quick=false,conflict=false}={}){
+function setup({admin=true,quick=false,conflict=false,count=3}={}){
   const requests:URL[]=[];
   const posts:{path:string;body:unknown}[]=[];
-  const domain={id:'one',account_id:'account1',name:'one.test',provider:'cloudflare',permissions:['dns:read']};
+  const domain={id:'one',account_id:'account1-east',name:'one.test',provider:'cloudflare',permissions:['dns:read']};
   const policy={version:7,enabled:false,notify:false,doh:false,interval_hours:6,retention_days:30,mute_until:'',baseline_id:'s1',last_error:'',next_run_at:''};
   const when='2026-12-24T10:00:00Z';
   const changes={name:'inbox.one.test',type:'MX',line:'default',source:'unknown',public_status:'pending',key:'g'};
   const alert={...changes,id:'alert-1',snapshot_id:'s3',baseline_id:'s1',opened_at:when,status:'open',ignore_until:'',notified:true};
-  const items=[3,2,1].map(n=>({id:'s'+n,generation:n,status:n===2?'incomplete':'complete',source:'manual',created_at:when,completed_at:when,page_count:1,record_count:5,size_bytes:800}));
+  const items=Array.from({length:count},(_,i)=>count-i).map(n=>({id:'s'+n,generation:n,status:n===2?'incomplete':'complete',source:'manual',created_at:when,completed_at:when,page_count:1,record_count:5,size_bytes:800}));
   vi.stubGlobal('fetch',async (path:string,init:RequestInit)=>{
     const url=new URL(path,'https://local.test');
     const route=url.pathname.replace('/api/v1','');
@@ -26,8 +26,11 @@ function setup({admin=true,quick=false,conflict=false}={}){
       if(route.endsWith('/snapshots'))return Response.json({job_id:'capture'},{status:202});
       return Response.json({ok:true});
     }
-    if(route==='/domains')return Response.json({items:[domain,{...domain,id:'two',name:'two.test'},{...domain,id:'restricted',name:'hidden.test',permissions:['dns:read','dns:restricted']}]});
-    if(route==='/domains/one/snapshots')return Response.json({items,policy,alerts:[alert],can_manage:admin,can_restore:admin,latest_id:'s3',pagination:{total:3}});
+    if(route==='/domains')return Response.json({items:[domain,{...domain,id:'two',account_id:'account1-west'},{...domain,id:'restricted',name:'hidden.test',permissions:['dns:read','dns:restricted']}]});
+    if(route==='/domains/one/snapshots'){
+      const page=Number(url.searchParams.get('page'));
+      return Response.json({items:items.slice((page-1)*20,page*20),policy,alerts:[alert],can_manage:admin,can_restore:admin,latest_id:'s'+count,pagination:{total:count}});
+    }
     if(route==='/domains/two/snapshots')return Response.json({items:[],policy:{...policy,baseline_id:''},alerts:[],can_manage:false,can_restore:false,latest_id:'',pagination:{total:0}});
     if(route.endsWith('/diff'))return Response.json({items:[{...changes,change:'modified',before:['10 a.test.'],after:['20 b.test.']}],pagination:{total:1}});
     if(route==='/jobs/capture')return Response.json({job:{id:'capture',state:'succeeded'}});
@@ -39,6 +42,36 @@ function setup({admin=true,quick=false,conflict=false}={}){
   return {requests,posts,router};
 }
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+
+it('同平台同名域在选择后显示完整账户，清空选择时移除标识',async()=>{
+  setup();
+  const select=await screen.findByRole('combobox',{name:'托管域名'});
+  const selection={selector:':not(option)'};
+  expect(screen.getByText('one.test · cloudflare · account1-east',selection)).toBeVisible();
+  fireEvent.change(select,{target:{value:'two'}});
+  expect(await screen.findByText('one.test · cloudflare · account1-west',selection)).toBeVisible();
+  expect(screen.queryByText(/account1-east/,selection)).toBeNull();
+  fireEvent.change(select,{target:{value:''}});
+  await screen.findByText('请选择托管域名');
+  expect(screen.queryByText(/account1-/,selection)).toBeNull();
+});
+
+it('点击版本号可跨页选择，翻页聚焦时间线并保持两版上限',async()=>{
+  setup({count:23});
+  const heading=await screen.findByRole('heading',{name:'快照时间线'});
+  fireEvent.click(screen.getByText('版本 23'));
+  expect(screen.getByRole('checkbox',{name:'选择版本 23'})).toBeChecked();
+  fireEvent.click(screen.getByRole('button',{name:'下一页'}));
+  await screen.findByText('版本 3');
+  expect(heading).toHaveFocus();
+  fireEvent.click(screen.getByText('版本 1'));
+  expect(screen.getByLabelText('选择版本 3')).toBeDisabled();
+  expect(screen.getByText('已选 版本 1、版本 23')).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'上一页'}));
+  expect(await screen.findByLabelText('选择版本 23')).toBeChecked();
+  expect(heading).toHaveFocus();
+  expect(screen.getByRole('button',{name:'对比两版'})).toBeEnabled();
+});
 
 it('只读用户按版本先后查看配置差异和解析证据，换域立即清除旧结果',async()=>{
   const {requests,posts}=setup({admin:false});
@@ -66,6 +99,7 @@ it('只读用户按版本先后查看配置差异和解析证据，换域立即�
 it('仅最新完整非空快照可设为基线，保留策略和采集版本，冲突提示刷新',async()=>{
   const {posts}=setup({conflict:true});
   fireEvent.click(await screen.findByRole('button',{name:'设为基线'}));
+  expect(screen.getByRole('dialog')).toHaveTextContent('one.test · cloudflare · account1-east');
   expect(posts).toHaveLength(0);
   fireEvent.click(screen.getByRole('button',{name:'确认操作'}));
   await screen.findByText('策略已变化，请刷新后重试');
@@ -75,6 +109,7 @@ it('仅最新完整非空快照可设为基线，保留策略和采集版本，�
 it('从指定历史版本只生成恢复预览，跳转计划详情',async()=>{
   const {posts,router}=setup();
   fireEvent.click(await screen.findByRole('button',{name:'从版本 1 生成恢复预览'}));
+  expect(screen.getByRole('dialog')).toHaveTextContent('one.test · cloudflare · account1-east');
   fireEvent.click(screen.getByRole('button',{name:'确认操作'}));
   await screen.findByText('恢复计划');
   expect(posts).toEqual([{path:'/dns-plans',body:{mode:'restore',source_snapshot_id:'s1',target_domain_id:'one'}}]);

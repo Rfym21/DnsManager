@@ -3,6 +3,14 @@
 .plan-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;align-items:end;gap:12px;margin-bottom:12px}
 .plan-pair .field{margin:0;min-width:0}
 .plan-pair .btn{min-height:40px}
+/* Keep both buttons beside the selects when an account label spans several lines. */
+@media(min-width:768px){
+ .plan-pair:has(.field-selection){grid-template-rows:auto auto auto;row-gap:7px;align-items:stretch}
+ .plan-pair:has(.field-selection) .field{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;grid-row:1 / 4}
+ .plan-pair:has(.field-selection) .field:first-child{grid-column:1}
+ .plan-pair:has(.field-selection) .field:last-of-type{grid-column:3}
+ .plan-pair:has(.field-selection) .btn{grid-row:2}
+}
 .plan-list-row,.plan-group{padding:14px 0;border-top:1px solid var(--border)}
 .plan-list-row,.plan-group-head,.plan-task,.plan-selection,.plan-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .plan-list-row{justify-content:space-between}
@@ -19,6 +27,9 @@
 .plan-disclosure{display:flex;align-items:center;text-align:left;gap:8px;flex:1 1 38%;min-width:0;padding:6px 0;background:none;border:0;color:var(--fg)}
 .plan-disclosure:hover{color:var(--accent)}
 .plan-disclosure svg,.plan-group input,.plan-review input{flex:none}
+.plan-group-select{display:grid;place-items:center;flex:none;width:28px;min-height:28px;cursor:pointer}
+/* Preserve the page anchor while fetching another group of records. */
+.plan-group-list[aria-busy=true]:focus{min-height:100dvh}
 .plan-review h3,.plan-review .check-field{margin-top:18px}
 .plan-review h3{margin-bottom:10px}
 .plan-review .plan-sides{grid-template-columns:1fr}
@@ -30,7 +41,9 @@
  .plan-pair .btn[aria-label]{justify-self:center}
  .plan-pair .btn[aria-label] svg{transform:rotate(90deg)}
  .plan-group-head{gap:6px}
+ .plan-group-select{width:44px;min-height:44px;margin-inline-start:-10px}
  .plan-disclosure{min-height:44px;flex-basis:52%}
+ .plan-group-select+.plan-disclosure{flex-basis:40%}
  .plan-group p{margin-top:2px}
  .plan-filters,.plan-selection{gap:8px}
  .plan-selection>span:first-child{width:100%}

@@ -34,8 +34,9 @@ class Stream extends EventTarget {
  constructor(){super();Stream.instances.push(this);}
  close(){this.closed=true;}
 }
-function mount(path='/dns-plans?id=p1',options:{plan?:Partial<Plan>;items?:PlanGroup[];domain?:string;job?:string}={}){
+function mount(path='/dns-plans?id=p1',options:{plan?:Partial<Plan>;items?:PlanGroup[];domain?:string;job?:string;admin?:boolean;recent?:Plan[];choices?:typeof domains}={}){
  const items=options.items??groups;
+ const choices=options.choices??domains;
  const plan={...makePlan(items),...options.plan};
  const job={id:'apply',kind:'dns_plan_apply',resource_id:'p1',state:options.job??'succeeded',created_at,message:'任务专属信息'};
  const requests:URL[]=[];
@@ -56,9 +57,15 @@ function mount(path='/dns-plans?id=p1',options:{plan?:Partial<Plan>;items?:PlanG
    if(route==='/jobs/apply/cancel')return Response.json({ok:true});
    return Response.json({plan_id:'p1',job_id:'apply'},{status:202});
   }
-  if(route==='/auth/me')return Response.json({user:{id:'tester',role:'restricted'},domain_id:options.domain,csrf_token:'fixture'});
-  if(route==='/domains')return Response.json({items:domains});
-  if(route==='/dns-plans')return Response.json({items:[],pagination:{total:0}});
+  if(route==='/auth/me')return Response.json({user:{id:'tester',role:options.admin?'admin':'restricted'},domain_id:options.domain,csrf_token:'fixture'});
+  if(route==='/domains')return Response.json({items:choices});
+  if(route==='/accounts'&&options.admin)return Response.json({items:choices.map(d=>({id:d.account_id,name:'同名账户'}))});
+  if(route==='/dns-plans'){
+   const recent=options.recent??[];
+   const size=Number(url.searchParams.get('page_size'));
+   const start=(Number(url.searchParams.get('page'))-1)*size;
+   return Response.json({items:recent.slice(start,start+size),pagination:{total:recent.length}});
+  }
   if(route==='/dns-plans/p1'||route==='/dns-plans/reverse'){
    const kind=url.searchParams.get('kind');
    const size=Number(url.searchParams.get('page_size'));
@@ -95,6 +102,8 @@ it('只提供另一账户同名且不同区域的目标，换向后立即清除�
  await waitFor(()=>expect([...(target as HTMLSelectElement).options].map(option=>option.value)).toEqual(['','dst']));
  fireEvent.change(target,{target:{value:'dst'}});
  await waitFor(()=>expect(screen.getByText('生成对照预览')).toBeEnabled());
+ expect(screen.getByText('example.test · cloudflare · account-src',{selector:'.field-selection > span'})).toBeVisible();
+ expect(screen.getByText('example.test · dnspod · account-dst',{selector:'.field-selection > span'})).toBeVisible();
  fireEvent.click(await screen.findByRole('button',{name:'生成对照预览'}));
  await screen.findByText('www.example.test · A');
  expect(writes.map(({route,data})=>({route,data}))).toEqual([{route:'/dns-plans',data:{source_domain_id:'src',target_domain_id:'dst'}}]);
@@ -102,6 +111,33 @@ it('只提供另一账户同名且不同区域的目标，换向后立即清除�
  await waitFor(()=>expect(router.state.location.search).toBe('?source_domain_id=dst&target_domain_id=src'));
  expect(screen.queryByText('www.example.test · A')).toBeNull();
  await waitFor(()=>expect(screen.getByLabelText('目标账户与域名')).toHaveValue('src'));
+ expect(screen.getByLabelText('目标账户与域名').closest('label')?.querySelector('.field-selection')).toHaveTextContent('account-src');
+});
+
+it('同一平台的同名账户仅末位不同，确认抽屉再次显示实际写入账户',async()=>{
+ const choices=domains.slice(0,2).map((domain,index)=>({...domain,provider:'cloudflare',account_id:'same-account-'+index}));
+ const {writes}=mount(undefined,{admin:true,choices,plan:{can_apply:true,target_provider:'cloudflare'}});
+ expect(await screen.findByText('example.test · cloudflare · 同名账户 · same-account-1',{selector:'.field-selection > span'})).toBeVisible();
+ expect(screen.getByText('example.test · cloudflare · 同名账户 · same-account-0',{selector:'.field-selection > span'})).toBeVisible();
+ fireEvent.click(screen.getByLabelText('选择新增 www.example.test A'));
+ fireEvent.click(screen.getByText('核对写入范围'));
+ expect(await screen.findByRole('dialog')).toHaveTextContent('目标账户 同名账户 · same-account-1');
+ expect(writes).toHaveLength(0);
+});
+
+it('切换最近计划页码后，焦点保留在列表标题',async()=>{
+ const recent=Array.from({length:21},(_,i)=>({...makePlan(),id:'plan'+i,zone:'host'+i+'.example.test'}));
+ const {requests}=mount('/dns-plans',{recent});
+ const title=await screen.findByRole('heading',{name:'最近计划'});
+ title.scrollIntoView=vi.fn();
+ fireEvent.click(await screen.findByLabelText('下一页'));
+ expect(await screen.findByRole('link',{name:'host20.example.test · 跨云对照'})).toBeVisible();
+ expect(title).toHaveFocus();
+ fireEvent.click(screen.getByLabelText('上一页'));
+ expect(await screen.findByRole('link',{name:'host0.example.test · 跨云对照'})).toBeVisible();
+ expect(title).toHaveFocus();
+ expect(title.scrollIntoView).toHaveBeenCalledTimes(2);
+ expect(requests.some(url=>url.pathname==='/api/v1/accounts')).toBe(false);
 });
 
 it('两端快照只读，键盘可聚焦展开全部五类，摘要不导出域名、标识、记录内容或错误',async()=>{

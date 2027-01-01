@@ -1,4 +1,4 @@
-import {useEffect,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {Plus,RefreshCw} from 'lucide-react';
 import {toast} from 'sonner';
@@ -17,6 +17,13 @@ type Action={kind:'create'}|{kind:'rotate'|'revoke'|'example';device:Device};
 const pageSize=50;
 const containsCredential=(text:string)=>/ddns_[a-f0-9]{64}/i.test(text);
 
+function domainTarget(domain:Zone,account:Pick<Zone,'provider'|'account_id'>=domain){
+  const zone=domain.provider_domain_id?'区域 ID '+domain.provider_domain_id:'域名 ID '+domain.id;
+  return [domain.name,account.provider,account.account_id,zone].join(' · ');
+}
+function deviceTarget(domain:Zone,device:Device){
+  return `${domainTarget(domain,device)}。设备 ${device.label}（用户 ${device.user_id}），绑定 ${device.hostname} ${device.type}，记录 ID ${device.record_id}。`;
+}
 function isExpired(device:Device){return !(Date.parse(device.expires_at)>Date.now());}
 function safeError(e:unknown){
   if(e instanceof APIError){
@@ -36,6 +43,7 @@ export default function DDNSPage(){
 }
 
 function DeviceManager({user,admin}:{user:string;admin:boolean}){
+  const startRef=useRef<HTMLDivElement>(null);
   const [page,setPage]=useState(1);
   const [text,setText]=useState('');
   const [search,setSearch]=useState('');
@@ -48,16 +56,17 @@ function DeviceManager({user,admin}:{user:string;admin:boolean}){
   function changePage(n:number){setSelected('');setPage(n);}
   return <>
     <PageHeader title="DDNS 设备" description="为路由器或 NAS 绑定一条已有的 A 或 AAAA 记录。设备只能更新该记录的地址。"/>
-    <div className="card">
+    <div className="card" ref={startRef} tabIndex={-1}>
       <form className="ddns-select" onSubmit={e=>{e.preventDefault();if(containsCredential(text)){setText('');toast.error('请勿在搜索框中输入设备凭据');return;}setSearch(text.trim());changePage(1);}}>
         <Field label="查找域名"><input type="search" value={text} placeholder="输入域名或备注" onChange={e=>setText(e.target.value)}/></Field>
         <Button type="submit" pending={domains.isFetching}>查找</Button>
         <Field label="域名和平台账户"><select value={domain?.id??''} disabled={!available.length||domains.isError} onChange={e=>setSelected(e.target.value)}>
           <option value="" disabled>请选择托管域名</option>
-          {available.map(v=><option key={v.id} value={v.id}>{v.name} · {v.provider} · {v.account_id}</option>)}
+          {available.map(v=><option key={v.id} value={v.id}>{domainTarget(v)}</option>)}
         </select></Field>
       </form>
-      {(page>1||total>pageSize)&&<Pagination page={page} total={total} pageSize={pageSize} onPage={changePage}/>}
+      {domain&&<div className="field-selection ddns-target" aria-live="polite">{domainTarget(domain)}</div>}
+      {(page>1||total>pageSize)&&<Pagination page={page} total={total} pageSize={pageSize} onPage={changePage} startRef={startRef}/>}
     </div>
     <LoadingBoundary pending={domains.isPending} error={domains.error} retry={()=>domains.refetch()}>
       {domain?<DeviceList key={domain.id} domain={domain} user={user} admin={admin}/>:<EmptyState title={available.length?'请选择托管域名':'暂无匹配的授权域名'} description={available.length?'请核对平台和账户，避免选错同名域名。':'请检查搜索条件和记录读取权限。'}/>}
@@ -106,11 +115,11 @@ function DeviceList({domain,user,admin}:{domain:Zone;user:string;admin:boolean})
     }catch(e){setError(safeError(e));}finally{setPending(false);}
   }
   const current=action&&action.kind!=='create'?devices.find(v=>v.id===action.device.id):undefined;
-  if(issued)return <Configuration device={issued.item} token={issued.token} close={close}/>;
+  if(issued)return <Configuration domain={domain} device={issued.item} token={issued.token} close={close}/>;
   return <LoadingBoundary pending={query.isPending} error={query.error} retry={()=>query.refetch()}>
     {data&&!query.error&&<>
       <div className="toolbar ddns-toolbar">
-        <div className="toolbar-group"><h2>{domain.name}</h2><Badge tone={data.enabled&&data.supported?'success':'warning'}>{!data.enabled?'站点未启用':!data.supported?'平台暂不支持':'设备更新已启用'}</Badge></div>
+        <div className="toolbar-group"><h2>设备列表</h2><Badge tone={data.enabled&&data.supported?'success':'warning'}>{!data.enabled?'站点未启用':!data.supported?'平台暂不支持':'设备更新已启用'}</Badge></div>
         <div className="toolbar-group"><Button pending={query.isFetching} onClick={()=>query.refetch()}><RefreshCw size={15}/>刷新</Button>
           <Button disabled={!canIssue} variant="primary" onClick={()=>setAction({kind:'create'})}><Plus size={16}/>添加设备</Button></div>
       </div>
@@ -136,9 +145,9 @@ function DeviceList({domain,user,admin}:{domain:Zone;user:string;admin:boolean})
       </div>
       {action?.kind==='create'&&canIssue&&<IssueForm domain={domain} user={user} pending={pending} error={error} close={close} issue={submit}/>}
       {current&&action?.kind==='rotate'&&canIssue&&current.user_id===user&&!current.revoked_at&&!isExpired(current)&&
-        <Confirm open title="轮换设备凭据" description={current.label+' · '+current.hostname+' '+current.type+'。旧凭据立即失效，到期日不变，请同步更新设备配置。'} pending={pending} error={error} onClose={close} onConfirm={()=>submit()}/>}
-      {current&&action?.kind==='revoke'&&!current.revoked_at&&<Confirm open title="撤销设备凭据" description={current.label+' · '+current.hostname+' '+current.type+'。撤销后设备将无法更新地址，原解析记录保留。'} pending={pending} error={error} onClose={close} onConfirm={()=>submit()}/>}
-      {action?.kind==='example'&&current&&<Configuration device={current} close={close}/>}
+        <Confirm open title="轮换设备凭据" confirmLabel="确认轮换" description={deviceTarget(domain,current)+'旧凭据立即失效，到期日不变，请同步更新设备配置。'} pending={pending} error={error} onClose={close} onConfirm={()=>submit()}/>}
+      {current&&action?.kind==='revoke'&&!current.revoked_at&&<Confirm open danger title="撤销设备凭据" confirmLabel="确认撤销" description={deviceTarget(domain,current)+'撤销后设备将无法更新地址，原解析记录保留。'} pending={pending} error={error} onClose={close} onConfirm={()=>submit()}/>}
+      {action?.kind==='example'&&current&&<Configuration domain={domain} device={current} close={close}/>}
     </>}
   </LoadingBoundary>;
 }
@@ -157,7 +166,7 @@ function IssueForm({domain,user,pending,error,close,issue}:{domain:Zone;user:str
     (!v.values?.length||v.values.length===1&&v.values[0]===v.value));
   const zone=domain.ascii_name||domain.name;
   const hostname=(row:Schemas['DNSRecord'])=>absoluteName(row.name.trim().toLowerCase().replace(/[.]$/,''),zone);
-  const key=(v:Schemas['DNSRecord'])=>JSON.stringify([v.id,v.name,v.type,v.value,v.version]);
+  const key=(v:Schemas['DNSRecord'])=>JSON.stringify([v.id,v.name,v.type,v.value,v.line,v.version]);
   const record=options.find(v=>key(v)===selected);
   function selectPage(n:number){setSelected('');setPage(n);}
   function submit(e:FormEvent){
@@ -165,7 +174,8 @@ function IssueForm({domain,user,pending,error,close,issue}:{domain:Zone;user:str
     if(!record?.id||records.error||records.isFetching||pending||containsCredential(label))return;
     issue({label:label.trim(),record_id:record.id,hostname:hostname(record),type,expires_in_days:Number(days)});
   }
-  return <Drawer open title="添加 DDNS 设备" description={domain.name+' · '+domain.provider+' · '+domain.account_id} onClose={close}>
+  return <Drawer open title="添加 DDNS 设备" description="选择要更新的记录。" onClose={close}>
+    <p className="ddns-target ddns-message">{domainTarget(domain)}</p>
     <form className="ddns-search" onSubmit={e=>{e.preventDefault();if(containsCredential(text)){setText('');toast.error('请勿在搜索框中输入设备凭据');return;}setSearch(text.trim());selectPage(1);}}>
       <Field label="记录类型"><select disabled={pending} value={type} onChange={e=>{setType(e.target.value as Create['type']);selectPage(1);}}><option>A</option><option>AAAA</option></select></Field>
       <Field label="搜索记录"><input type="search" disabled={pending} value={text} placeholder="主机名或地址" onChange={e=>setText(e.target.value)}/></Field>
@@ -180,10 +190,16 @@ function IssueForm({domain,user,pending,error,close,issue}:{domain:Zone;user:str
       </Field>
       {!!records.error&&<ErrorState inline error={safeError(records.error)} retry={()=>records.refetch()}/>}
       {!records.error&&!records.isPending&&!options.length&&<p className="ddns-message sub">本页没有可绑定的单值 {type} 记录。</p>}
-      {!records.error&&(page>1||(records.data?.pagination.total??0)>pageSize)&&<Pagination page={page} total={records.data?.pagination.total} pageSize={pageSize} onPage={selectPage}/>}
+      {!records.error&&(page>1||(records.data?.pagination.total??0)>pageSize)&&<Pagination page={page} total={records.data?.pagination.total} pageSize={pageSize} onPage={selectPage} resetDrawer/>}
       <Field label="设备名称" error={containsCredential(label)?'设备名称不得包含凭据':undefined}><input required maxLength={80} disabled={pending} value={label} placeholder="例如家庭路由器" onChange={e=>setLabel(e.target.value)}/></Field>
       <Field label="有效天数" help="1 至 365 天。外部登录用户的有效期可能会缩短，以实际到期时间为准。"><input type="number" required min={1} max={365} disabled={pending} value={days} onChange={e=>setDays(e.target.value)}/></Field>
-      {record&&<div className="change-preview">仅更新 {hostname(record)} 的 {type} 地址。发放时将再次核对读取和更新权限。</div>}
+      {record&&<div className="change-preview ddns-target" aria-live="polite">
+        <strong>核对绑定目标</strong>
+        <p>{domainTarget(domain)}</p>
+        <p>{hostname(record)} · {record.type} · {record.value}</p>
+        <p>{record.line||'默认线路'} · 记录 ID {record.id}</p>
+        <p>设备仅可更新此记录的地址。发放时将再次核对读取和更新权限。</p>
+      </div>}
       {error&&<ErrorState error={error} inline/>}
       <div className="form-actions"><Button onClick={close} disabled={pending}>取消</Button>
         <Button type="submit" variant="primary" pending={pending} disabled={!record||!label.trim()||containsCredential(label)||!!records.error||records.isFetching}>发放凭据</Button></div>
@@ -191,14 +207,15 @@ function IssueForm({domain,user,pending,error,close,issue}:{domain:Zone;user:str
   </Drawer>;
 }
 
-function Configuration({device,token,close}:{device:Device;token?:string;close:()=>void}){
+function Configuration({domain,device,token,close}:{domain:Zone;device:Device;token?:string;close:()=>void}){
   const origin='https://'+window.location.host;
   const base=origin+'/ddns/update?domains='+encodeURIComponent(device.hostname)+'&token=<设备凭据>';
   const explicit=device.type==='A'?'&ip=192.0.2.1':'&ipv6=2001:db8::1';
-  return <Drawer open title={token?'保存设备凭据':'DuckDNS 配置示例'} description={device.label+' · '+device.hostname+' · '+device.type+' · 到期 '+formatTime(device.expires_at)} onClose={close}>
+  return <Drawer open title={token?'保存设备凭据':'DuckDNS 配置示例'} description="请核对设备与绑定记录。" onClose={close}>
     {token&&<div className="secret-once"><strong>凭据仅展示一次</strong><p>关闭后无法再次查看，请单独保存到设备的凭据栏。</p>
       <div className="ddns-copy"><code>{token}</code><CopyButton value={token} label="复制设备凭据"/></div>
     </div>}
+    <p className="ddns-target ddns-message">{deviceTarget(domain,device)}到期时间 {formatTime(device.expires_at)}</p>
     <div className="card"><h3>DuckDNS 兼容配置</h3>
       <p>将 &lt;设备凭据&gt; 替换为单独保存的凭据。显式地址示例使用文档地址，请替换为实际公网地址。</p>
       {[['指定 '+(device.type==='A'?'IPv4':'IPv6')+' 地址',base+explicit],['自动推断来源地址',base]].map(([title,url])=><div key={title} className="ddns-example">

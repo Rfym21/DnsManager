@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Plus,RefreshCw} from 'lucide-react';
 import {toast} from 'sonner';
@@ -27,6 +27,7 @@ function Ledger({user}:{user:string}){
   const [newBill,setNewBill]=useState<AssetItem>();
   const [search,setSearch]=useState('');
   const [page,setPage]=useState(1);
+  const startRef=useRef<HTMLTableElement>(null);
   const [toggle,setToggle]=useState<boolean>();
   const query=useQuery({queryKey:['assets',user],gcTime:0,queryFn:({signal})=>apiOperation('get_api_v1_assets',{params:{},signal})});
   const invalidate=()=>client.invalidateQueries({queryKey:['assets',user]});
@@ -61,7 +62,7 @@ function Ledger({user}:{user:string}){
               <span className="sub">已登记 {registered.length} · 待确认 {assets.length-registered.length}</span></div>
             <Button variant="primary" onClick={()=>setEditing(null)}><Plus size={16}/>登记资产</Button>
           </div>
-          <div className="table-card"><div className="table-scroll"><table className="responsive-table" aria-label="域名资产"><thead><tr>
+          <div className="table-card"><div className="table-scroll"><table ref={startRef} tabIndex={-1} className="responsive-table" aria-label="域名资产"><thead><tr>
             <th>注册域 / 托管来源</th><th>注册商</th><th>负责人</th><th>到期日</th><th>续费方式</th><th>币种</th><th>操作</th>
           </tr></thead><tbody>{filtered.slice((current-1)*pageSize,current*pageSize).map(v=><tr key={v.name}>
             <td className="row-title"><strong>{v.name}</strong><span className="cell-secondary">{v.sources.length} 个托管实例 · {v.version?'已登记':'待确认'}</span></td>
@@ -70,7 +71,7 @@ function Ledger({user}:{user:string}){
               {v.version>0&&<Button onClick={()=>{setNewBill(v);setBilling(true);}}>记账</Button>}</div></td>
           </tr>)}</tbody></table></div>
           {!filtered.length&&<EmptyState title={search?'没有匹配的资产':'还没有域名资产'} description={search?'请尝试其他关键词。':'可以手动登记注册域。已接入的托管域会自动出现在这里，确认资料后即可记账。'}/>}
-          {filtered.length>pageSize&&<Pagination page={current} total={filtered.length} pageSize={pageSize} onPage={setPage}/>}
+          {filtered.length>pageSize&&<Pagination page={current} total={filtered.length} pageSize={pageSize} onPage={setPage} startRef={startRef}/>}
           </div>
           {editing!==undefined&&<AssetEditor item={editing} onClose={()=>setEditing(undefined)} onSaved={invalidate}/>}
         </>}

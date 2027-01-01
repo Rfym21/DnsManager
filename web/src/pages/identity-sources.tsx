@@ -26,7 +26,7 @@ export default function IdentitySources(){
   <PageHeader title="外部身份源" description="为 OIDC 和 LDAP 分别配置登录入口。本地管理员始终可以使用自己的密码登录。"/>
   <LoadingBoundary pending={sources.isPending} error={sources.error} retry={()=>void sources.refetch()}>
    {sources.data&&<>
-    <section className="card"><h2>接入顺序</h2><p>先保存停用状态的配置，再绑定独立账户。需要限制主机、记录类型或操作时，先到<Link className="underline" to="/users">用户管理</Link>预设子域授权，再启用身份源。</p>
+    <section className="card"><h2>接入顺序</h2><p>先保存停用状态的配置，再绑定独立账户。需要限制主机、记录类型或操作时，先到<Link className="underline whitespace-nowrap" to="/users">用户管理</Link>预设子域授权，再启用身份源。</p>
      <p>仅匹配指定组的成员可以登录。重新登录或保存配置会撤销旧凭据并取消未完成任务。每次授权最多有效 15 分钟。</p>
     </section>
     {kinds.map(kind=>{
@@ -113,7 +113,7 @@ function Editor({source,close,failure,pending,submit}:{source:Source;close:()=>v
    {config.mappings.map((m,i)=><fieldset key={i} className="field-set">
     <legend>映射 {i+1}</legend>
     <Field label={ldap?'目录组 DN':'组名'}><input value={m.group} required maxLength={1024} onChange={e=>change(i,{group:e.target.value})}/></Field>
-    <Field label="域名与平台账户"><select value={m.domain_id} required onChange={e=>change(i,{domain_id:e.target.value})}>
+    <Field label="域名与平台账户" showSelection><select value={m.domain_id} required onChange={e=>change(i,{domain_id:e.target.value})}>
      <option value="">请选择域名</option>
      {m.domain_id&&!items.some(d=>d.id===m.domain_id)&&<option value={m.domain_id}>待核实 · {m.domain_id}</option>}
      {items.map(d=><option key={d.id} value={d.id}>{d.name} · {d.provider} · {d.account_id}</option>)}

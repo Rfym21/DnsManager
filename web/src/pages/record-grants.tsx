@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useCallback,useRef,useState,type Ref} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Link,useSearchParams} from 'react-router-dom';
 import {Plus,RefreshCw,ShieldCheck,Trash2} from 'lucide-react';
@@ -35,7 +35,7 @@ function owner(name:string,domain:Domain){
   }catch{return '';}
 }
 
-function RuleFields({rule,index,change,remove,domain}:{rule:Rule;index:number;change:(r:Rule)=>void;remove:()=>void;domain:Domain}){
+function RuleFields({rule,index,change,remove,domain,hostRef}:{rule:Rule;index:number;change:(r:Rule)=>void;remove:()=>void;domain:Domain;hostRef:Ref<HTMLInputElement>}){
   const fqdn=owner(rule.name,domain);
   const wildcard=rule.name.trim().startsWith('*');
   const typeToggle=(kind:string)=><label className="check-field" key={kind}><input type="checkbox" checked={rule.types.includes(kind)} onChange={()=>change({...rule,types:toggle(rule.types,kind)})}/>{kind}</label>;
@@ -43,7 +43,7 @@ function RuleFields({rule,index,change,remove,domain}:{rule:Rule;index:number;ch
     <legend>规则 {index+1}</legend>
     <div className="grant-fields">
       <Field label="主机名" help="根域填 @，*.dev 仅匹配通配符记录。" error={rule.name && !fqdn?'主机名无效或不属于所选域名':undefined}>
-        <input value={rule.name} placeholder="例如 dev" maxLength={253} onChange={e=>change({...rule,name:e.target.value,subtree:rule.subtree&&!e.target.value.trim().startsWith('*')})}/>
+        <input ref={hostRef} value={rule.name} placeholder="例如 dev" maxLength={253} onChange={e=>change({...rule,name:e.target.value,subtree:rule.subtree&&!e.target.value.trim().startsWith('*')})}/>
       </Field>
       <Field label="继承范围"><select value={rule.subtree?'tree':'exact'} onChange={e=>change({...rule,subtree:e.target.value==='tree'})}>
         <option value="exact">仅此主机</option><option value="tree" disabled={wildcard}>此主机及所有下级</option>
@@ -56,10 +56,21 @@ function RuleFields({rule,index,change,remove,domain}:{rule:Rule;index:number;ch
   </fieldset>;
 }
 
-function GrantEditor({saved,user,domain,account,refresh}:{saved:Grant;user:User;domain:Domain;account:string;refresh:()=>void}){
+function GrantEditor({saved,domain,target,refresh}:{saved:Grant;domain:Domain;target:string;refresh:()=>void}){
   const client=useQueryClient();
   const [rules,setRules]=useState<Rule[]>(saved.rules);
   const [intent,setIntent]=useState<Intent>();
+  const focusNextHost=useRef(false);
+  const focusAddedHost=useCallback((host:HTMLInputElement|null)=>{
+    if(!host||!focusNextHost.current)return;
+    focusNextHost.current=false;
+    host.focus({preventScroll:true});
+    host.scrollIntoView?.({block:'center',inline:'nearest'});
+  },[]);
+  function addRule(){
+    focusNextHost.current=true;
+    setRules([...rules,emptyRule()]);
+  }
   const names=rules.map(rule=>owner(rule.name,domain));
   const noBaseline=!saved.permissions.length;
   const canRead=saved.permissions.includes('dns:read')||saved.permissions.includes('*')||(noBaseline&&!saved.external);
@@ -78,13 +89,13 @@ function GrantEditor({saved,user,domain,account,refresh}:{saved:Grant;user:User;
   const description=intent==='restore'?'将移除全部子域限制，按域名权限上限开放访问。':intent==='deny'?'保存空规则，禁止读取和修改该域的所有记录。':replacement+'将启用 '+rules.length+' 条规则，其余记录不可见。';
   return <div className="grant-body">
     <section className="card">
-      <div className="card-header"><h2>主机与记录</h2><Button disabled={rules.length>=128} onClick={()=>setRules([...rules,emptyRule()])}><Plus size={16}/>添加规则</Button></div>
+      <div className="card-header"><h2>主机与记录</h2><Button disabled={rules.length>=128} onClick={addRule}><Plus size={16}/>添加规则</Button></div>
       {!rules.length&&<p className="sub">未设置规则。添加主机并选择允许操作的记录类型。</p>}
-      {rules.map((rule,i)=><RuleFields key={i} index={i} domain={domain} rule={rule} remove={()=>setRules(rules.filter((_,j)=>i!==j))} change={next=>setRules(rules.map((item,j)=>i===j?next:item))}/>)}
+      {rules.map((rule,i)=><RuleFields key={i} index={i} domain={domain} rule={rule} hostRef={i===rules.length-1?focusAddedHost:null} remove={()=>setRules(rules.filter((_,j)=>i!==j))} change={next=>setRules(rules.map((item,j)=>i===j?next:item))}/>)}
     </section>
     <section className="card grant-review" aria-label="生效权限预览">
       <div className="card-header"><h2><ShieldCheck size={17}/> 生效权限预览</h2><IconButton label="刷新授权" disabled={change.isPending} onClick={()=>{setRules(saved.rules);refresh();}}><RefreshCw size={16}/></IconButton></div>
-      <p>{user.username} · {account}</p>
+      <p>{target}</p>
       <p><Badge tone={saved.restricted?'warning':'neutral'}>{saved.restricted?saved.rules.length?'已限制子域':'已禁止访问':noBaseline?'未授权':'整域'+baseline}</Badge></p>
       {saved.external&&<p>外部身份组决定权限上限，移组后原限制仍保留。</p>}
       {!canRead&&<p className="grant-warning">缺少读取权限。规则会保存，当前不会开放记录。</p>}
@@ -102,7 +113,7 @@ function GrantEditor({saved,user,domain,account,refresh}:{saved:Grant;user:User;
       <div className="actions"><Button variant="danger" disabled={change.isPending||saved.restricted&&!saved.rules.length} onClick={()=>setIntent('deny')}>撤销全部记录权限</Button>
         {saved.restricted&&<Button variant="ghost" disabled={change.isPending} onClick={()=>setIntent('restore')}>解除子域限制</Button>}</div>
     </section>
-    <Confirm open={!!intent} onClose={()=>{if(!change.isPending){setIntent(undefined);change.reset();}}} title={intent==='restore'?'解除子域限制':intent==='deny'?'撤销全部记录权限':'确认子域授权'} description={user.username+' · '+domain.name+' · '+account+'。'+description+' 该域已发放的设备凭据将失效。'} pending={change.isPending} error={change.error} onConfirm={()=>intent&&change.mutate(intent)}/>
+    <Confirm open={!!intent} onClose={()=>{if(!change.isPending){setIntent(undefined);change.reset();}}} title={intent==='restore'?'解除子域限制':intent==='deny'?'撤销全部记录权限':'确认子域授权'} description={target+'。'+description+' 该域已发放的设备凭据将失效。'} pending={change.isPending} error={change.error} onConfirm={()=>intent&&change.mutate(intent)}/>
   </div>;
 }
 
@@ -114,16 +125,17 @@ function GrantSelector(){
   const candidates=users.data?.items.filter(u=>u.role==='restricted')??[];
   const user=candidates.find(u=>u.id===params.get('user'))??candidates[0];
   const domain=domains.data?.items.find(d=>d.id===params.get('domain'))??domains.data?.items[0];
-  const accountName=(d:Domain)=>(accounts.data?.items.find(a=>a.id===d.account_id)?.name??d.provider)+' · '+d.account_id.slice(-8);
+  const accountNames=new Map(accounts.data?.items.map(a=>[a.id,a.name]));
+  const domainLabel=(d:Domain)=>[d.name,d.provider,accountNames.get(d.account_id),d.account_id].filter(Boolean).join(' · ');
   const selected=useQuery({queryKey:queryKey(user?.id??'',domain?.id??''),enabled:!!user&&!!domain,refetchOnWindowFocus:false,queryFn:({signal})=>apiOperation('get_api_v1_users_id_record_grants_domain',{params:{id:user.id,domain:domain!.id},signal})});
   return <LoadingBoundary pending={users.isPending||domains.isPending||accounts.isPending} error={users.error??domains.error??accounts.error} retry={()=>{void users.refetch();void domains.refetch();void accounts.refetch();}}>
     {user&&domain?<>
       <section className="card grant-select">
-        <Field label="受限用户"><select value={user.id} onChange={e=>setParams({user:e.target.value,domain:domain.id})}>{candidates.map(u=><option key={u.id} value={u.id}>{u.username}{u.enabled?'':'（已停用）'}</option>)}</select></Field>
-        <Field label="域名与账户"><select value={domain.id} onChange={e=>setParams({user:user.id,domain:e.target.value})}>{domains.data?.items.map(d=><option key={d.id} value={d.id}>{d.name} · {accountName(d)}</option>)}</select></Field>
+        <Field label="受限用户" showSelection><select value={user.id} onChange={e=>setParams({user:e.target.value,domain:domain.id})}>{candidates.map(u=><option key={u.id} value={u.id}>{u.username}{u.enabled?'':'（已停用）'}</option>)}</select></Field>
+        <Field label="域名与账户" showSelection><select value={domain.id} onChange={e=>setParams({user:user.id,domain:e.target.value})}>{domains.data?.items.map(d=><option key={d.id} value={d.id}>{domainLabel(d)}</option>)}</select></Field>
       </section>
       <LoadingBoundary pending={selected.isPending} error={selected.error} retry={()=>selected.refetch()}>
-        {selected.data&&<GrantEditor key={selected.data.revision} saved={selected.data} user={user} domain={domain} account={accountName(domain)} refresh={()=>void selected.refetch()}/>}
+        {selected.data&&<GrantEditor key={[user.id,domain.id,selected.data.revision].join(':')} saved={selected.data} domain={domain} target={user.username+' · '+domainLabel(domain)} refresh={()=>void selected.refetch()}/>}
       </LoadingBoundary>
     </>:<EmptyState title={user?'暂无可授权的域名':'请先创建受限用户'} action={<Link to={user?'/domains':'/users'}>{user?'前往域名列表':'前往用户与权限'}</Link>}/>}
   </LoadingBoundary>;

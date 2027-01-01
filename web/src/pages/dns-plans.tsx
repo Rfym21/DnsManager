@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {keepPreviousData,useMutation,useQuery} from '@tanstack/react-query';
 import {Link,useNavigate,useSearchParams} from 'react-router-dom';
 import {ArrowLeftRight,Download,RefreshCw} from 'lucide-react';
@@ -19,18 +19,28 @@ const canonical=(domain:Domain)=>(domain.ascii_name||domain.name).replace(/[.]$/
 const canCompare=(a:Domain,b:Domain)=>canonical(a)===canonical(b)&&a.account_id!==b.account_id&&
  (a.provider!==b.provider||!a.provider_domain_id||a.provider_domain_id!==b.provider_domain_id);
 
-function PairPicker({sourceID,targetID,admin}:{sourceID:string;targetID:string;admin:boolean}){
- const navigate=useNavigate();
- const domains=useQuery({queryKey:['domains','dns-plan'],queryFn:({signal})=>api<List<Domain>>('/domains',{signal}),gcTime:0});
- const accounts=useQuery({queryKey:['accounts'],queryFn:({signal})=>api<List<Account>>('/accounts',{signal}),enabled:admin});
- const create=useMutation({mutationKey:['compare',sourceID,targetID],mutationFn:()=>api<QueuedPlan>('/dns-plans',{method:'POST',json:{source_domain_id:sourceID,target_domain_id:targetID}})});
+function usePlanDomains(admin:boolean,enabled:boolean){
+ const domains=useQuery({queryKey:['domains','dns-plan'],queryFn:({signal})=>api<List<Domain>>('/domains',{signal}),enabled,gcTime:0});
+ const accounts=useQuery({queryKey:['accounts'],queryFn:({signal})=>api<List<Account>>('/accounts',{signal}),enabled:enabled&&admin});
  const options=domains.isSuccess?domains.data.items:[];
+ const names=new Map(admin&&accounts.isSuccess?accounts.data.items.map(account=>[account.id,account.name]):[]);
+ function accountLabel(domain:Domain){
+  const name=names.get(domain.account_id);
+  return name?name+' · '+domain.account_id:domain.account_id;
+ }
+ return {admin,domains,options,accountLabel};
+}
+type PlanDomains=ReturnType<typeof usePlanDomains>;
+
+function PairPicker({sourceID,targetID,directory}:{sourceID:string;targetID:string;directory:PlanDomains}){
+ const navigate=useNavigate();
+ const {admin,domains,options,accountLabel}=directory;
+ const create=useMutation({mutationKey:['compare',sourceID,targetID],mutationFn:()=>api<QueuedPlan>('/dns-plans',{method:'POST',json:{source_domain_id:sourceID,target_domain_id:targetID}})});
  const source=options.find(item=>item.id===sourceID);
  const targets=source?options.filter(item=>canCompare(source,item)):[];
  const target=targets.find(item=>item.id===targetID);
- const names=new Map(accounts.data?.items.map(account=>[account.id,account.name]));
  function option(item:Domain){
-  return <option key={item.id} value={item.id}>{item.name} · {item.provider} · {names.get(item.account_id)||item.account_id}</option>;
+  return <option key={item.id} value={item.id}>{item.name} · {item.provider} · {accountLabel(item)}</option>;
  }
  function change(source:string,target=''){
   create.reset();
@@ -40,9 +50,9 @@ function PairPicker({sourceID,targetID,admin}:{sourceID:string;targetID:string;a
   <div className="card-header"><h2>选择同名域</h2><Badge>只读采集</Badge></div>
   <LoadingBoundary pending={domains.isPending} error={domains.error} retry={()=>domains.refetch()} rows={2}>
    <div className="plan-pair">
-    <Field label="来源账户与域名"><select value={source?.id??''} onChange={e=>change(e.target.value)}><option value="">选择来源</option>{options.map(option)}</select></Field>
+    <Field label="来源账户与域名" showSelection><select value={source?.id??''} onChange={e=>change(e.target.value)}><option value="">选择来源</option>{options.map(option)}</select></Field>
     <Button aria-label="交换来源和目标" disabled={!target} onClick={()=>change(targetID,sourceID)}><ArrowLeftRight size={16}/></Button>
-    <Field label="目标账户与域名"><select disabled={!targets.length} value={target?.id??''} onChange={e=>change(sourceID,e.target.value)}><option value="">选择目标</option>{targets.map(option)}</select></Field>
+    <Field label="目标账户与域名" showSelection><select disabled={!targets.length} value={target?.id??''} onChange={e=>change(sourceID,e.target.value)}><option value="">选择目标</option>{targets.map(option)}</select></Field>
     <Button variant="primary" pending={create.isPending} disabled={!target} onClick={()=>create.mutate(undefined,{onSuccess:({plan_id})=>navigate(planLink(plan_id))})}>生成对照预览</Button>
    </div>
    <p>{!options.length?'没有可读域名，请先在两个账户中登记同一域名并授予读取权限。':source&&!targets.length?'没有匹配的目标。请确认另一账户已登记同名域、有读取权限，且指向不同区域。':target&&!admin&&!target.permissions?.includes('dns:write')?'你可以对照这两个区域。写入需要目标域名的写权限。':'两个账户需指向不同的远端区域。生成预览会分别采集完整快照，不会修改解析记录。'}</p>
@@ -53,19 +63,20 @@ function PairPicker({sourceID,targetID,admin}:{sourceID:string;targetID:string;a
 
 function PlanList(){
  const[page,setPage]=useState(1);
+ const startRef=useRef<HTMLHeadingElement>(null);
  const query=useQuery({
   queryKey:['dns-plans',page],gcTime:0,staleTime:0,
   queryFn:({signal})=>api<List<Plan>>('/dns-plans'+queryString({page,page_size:listSize}),{signal}),
   refetchInterval:({state})=>!state.error&&state.data?.items?.some(active)?5000:false,
  });
  return <section className="card">
-  <div className="card-header"><h2>最近计划</h2><Button pending={query.isFetching} onClick={()=>query.refetch()}><RefreshCw size={15}/>刷新</Button></div>
+  <div className="card-header"><h2 ref={startRef} tabIndex={-1}>最近计划</h2><Button pending={query.isFetching} onClick={()=>query.refetch()}><RefreshCw size={15}/>刷新</Button></div>
   <LoadingBoundary pending={query.isPending} error={query.error} retry={()=>query.refetch()}>
    {query.data?.items?.length?query.data.items.map(plan=><div className="plan-list-row" key={plan.id}>
     <div><Link to={planLink(plan.id)}>{plan.zone} · {planModes[plan.mode]}</Link><span className="cell-secondary">{plan.source_provider} → {plan.target_provider} · {formatTime(plan.created_at)}</span></div>
     <Badge tone={plan.job_state||plan.status}>{plan.status==='claimed'&&plan.job_state?jobStates[plan.job_state]||planStates.claimed:planStates[plan.status]}</Badge>
    </div>):<EmptyState title="暂无计划" description="选择来源和目标后，即可生成第一份对照预览。"/>}
-   {query.data&&<Pagination page={page} pageSize={listSize} total={query.data.pagination?.total} onPage={setPage}/>}
+   {query.data&&<Pagination page={page} pageSize={listSize} total={query.data.pagination?.total} onPage={setPage} startRef={startRef}/>}
   </LoadingBoundary>
  </section>;
 }
@@ -82,9 +93,9 @@ function downloadSummary(plan:Plan){
 }
 
 interface OverviewProps {
- plan:Plan;progress?:Job;expired:boolean;refresh:()=>void;pending:boolean;report:(error:unknown)=>void;
+ plan:Plan;targetAccount?:string;progress?:Job;expired:boolean;refresh:()=>void;pending:boolean;report:(error:unknown)=>void;
 }
-function PlanOverview({plan,progress,expired,refresh,pending,report}:OverviewProps){
+function PlanOverview({plan,targetAccount,progress,expired,refresh,pending,report}:OverviewProps){
  const navigate=useNavigate();
  const reverse=useMutation({mutationFn:()=>previewReverse(plan.id),onError:report});
  const collecting=plan.status==='collecting';
@@ -102,7 +113,10 @@ function PlanOverview({plan,progress,expired,refresh,pending,report}:OverviewPro
   </div>
   <div className="plan-sides">
    <div><h3>{sourceLabels[plan.mode]} · {plan.source_provider}</h3><p>{plan.source_time?formatTime(plan.source_time):collecting?(progress?.completed??0)>0?'来源已采集':'等待采集完成':'无可用快照'}</p></div>
-   <div><h3>目标快照 · {plan.target_provider}</h3><p>{plan.target_time?formatTime(plan.target_time):collecting?'等待采集完成':'无可用快照'}</p></div>
+   <div><h3>目标快照 · {plan.target_provider}</h3>
+    {plan.mode!=='compare'&&<p>{targetAccount?'目标账户 '+targetAccount:'目标域名 ID '+plan.target_domain_id}</p>}
+    <p>{plan.target_time?formatTime(plan.target_time):collecting?'等待采集完成':'无可用快照'}</p>
+   </div>
   </div>
   {collecting&&progress?.total?<TaskProgress label="已采集快照" completed={progress.completed??0} total={progress.total}/>:null}
   {plan.mode==='reverse'&&<p>仅恢复原任务已确认写入且此后未被修改的记录。请逐项核对删除或覆盖的范围。</p>}
@@ -136,7 +150,7 @@ function useExpired(plan?:Plan){
  return plan?.status==='expired'||plan?.status==='ready'&&(!Number.isFinite(deadline)||elapsed===deadline);
 }
 
-function PlanDetail({id,admin}:{id:string;admin:boolean}){
+function PlanDetail({id,directory}:{id:string;directory:PlanDomains}){
  const[page,setPage]=useState(1);
  const[kind,setKind]=useState<GroupKind>();
  const[denied,setDenied]=useState<APIError>();
@@ -151,6 +165,8 @@ function PlanDetail({id,admin}:{id:string;admin:boolean}){
   refetchInterval:({state})=>state.error?false:active(state.data?.plan)?2500:state.data?.plan.status==='ready'?30000:false,
  });
  const plan=query.data?.plan;
+ const target=directory.options.find(item=>item.id===plan?.target_domain_id);
+ const targetAccount=target&&directory.accountLabel(target);
  const expired=useExpired(plan);
  function report(error:unknown){
   if(error instanceof APIError&&error.code==='forbidden')setDenied(error);
@@ -159,11 +175,11 @@ function PlanDetail({id,admin}:{id:string;admin:boolean}){
  if(denied)return <ErrorState error={denied}/>;
  return <LoadingBoundary pending={query.isPending} error={query.error} retry={()=>query.refetch()}>
   {plan&&query.data&&<>
-   {plan.mode==='compare'&&<PairPicker admin={admin} sourceID={plan.source_domain_id} targetID={plan.target_domain_id}/>}
-   <PlanOverview plan={plan} progress={query.data.progress} pending={query.isFetching} expired={expired} refresh={()=>query.refetch()} report={report}/>
+   {plan.mode==='compare'&&<PairPicker directory={directory} sourceID={plan.source_domain_id} targetID={plan.target_domain_id}/>}
+   <PlanOverview plan={plan} targetAccount={targetAccount} progress={query.data.progress} pending={query.isFetching} expired={expired} refresh={()=>query.refetch()} report={report}/>
    {['ready','claimed','expired'].includes(plan.status)&&<PlanGroups
     key={[plan.id,plan.version,plan.status,plan.can_apply,plan.can_update,expired].join(':')}
-    plan={plan} expired={expired} items={query.data.items??[]} total={query.data.pagination?.total} kind={kind}
+    plan={plan} targetAccount={targetAccount} expired={expired} items={query.data.items??[]} total={query.data.pagination?.total} kind={kind}
     loading={query.isPlaceholderData} page={page} pageSize={groupSize} onPage={setPage}
     onKind={value=>{setPage(1);setKind(value);}} report={report}/>}
   </>}
@@ -173,15 +189,16 @@ function PlanDetail({id,admin}:{id:string;admin:boolean}){
 export default function DNSPlansPage(){
  const {session}=useAuth();
  const[params]=useSearchParams();
- if(!session||session.domain_id||session.user.role==='domain')return <EmptyState title="当前会话无法跨账户对照" description="请使用拥有两个域名读取权限的账户登录。"/>;
- const admin=session.user.role==='admin';
+ const allowed=!!session&&!session.domain_id&&session.user.role!=='domain';
+ const directory=usePlanDomains(session?.user.role==='admin',allowed);
+ if(!allowed)return <EmptyState title="当前会话无法跨账户对照" description="请使用拥有两个域名读取权限的账户登录。"/>;
  const id=params.get('id')||params.get('plan_id');
  const sourceID=params.get('source_domain_id')??'';
  const targetID=params.get('target_domain_id')??'';
  return <div className="dns-plans">
   <PageHeader title="DNS 计划" description="按记录组对照来源和目标。先查看差异，再确认要写入的范围。" action={id?<Link className="btn" to="/dns-plans">返回计划列表</Link>:<Link to="/tools">批量工具</Link>}/>
-  {id?<PlanDetail key={id} id={id} admin={admin}/>:<>
-   <PairPicker sourceID={sourceID} targetID={targetID} admin={admin}/>
+  {id?<PlanDetail key={id} id={id} directory={directory}/>:<>
+   <PairPicker sourceID={sourceID} targetID={targetID} directory={directory}/>
    <PlanList/>
   </>}
  </div>;

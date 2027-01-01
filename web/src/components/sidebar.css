@@ -1,0 +1,78 @@
+.app-shell > .sidebar {
+  height: 100dvh;
+}
+
+.sidebar > nav {
+  min-height: 0;
+  overscroll-behavior-y: contain;
+}
+
+:is(.sidebar, .mobile-nav) .nav-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.nav-item > .nav-short-label {
+  display: none;
+}
+
+.sidebar-footer > .avatar {
+  flex: none;
+}
+
+.sidebar-footer > div {
+  min-width: 0;
+}
+
+.sidebar-footer .sidebar-username {
+  display: block;
+  overflow-wrap: anywhere;
+  max-height: min(4lh, 28dvh);
+  overflow: auto;
+}
+
+/* Different destinations share icons. Keep a visible name on the compact rail. */
+@media (max-width: 900px) {
+  .app-shell > .sidebar {
+    padding-inline: 2px;
+  }
+
+  .sidebar > .brand {
+    justify-content: center;
+  }
+
+  .app-shell .sidebar > nav {
+    margin-top: 16px;
+    scrollbar-width: thin;
+  }
+
+  .sidebar nav .nav-item {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 48px;
+    padding: 6px 0;
+    font-size: 12px;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  .sidebar .nav-item > .nav-short-label {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-height: 420px) {
+  .app-shell > .sidebar,
+  .sidebar-mobile[role="dialog"] {
+    padding-block: 8px;
+  }
+
+  :is(.sidebar, .mobile-nav) > .instance {
+    display: none;
+  }
+
+  :is(.sidebar, .mobile-nav) > .sidebar-footer {
+    padding-top: 8px;
+  }
+}

@@ -1,0 +1,5 @@
+.tools-file-button {position:relative;cursor:pointer}
+.tools-file-button:has(input:focus-visible) {outline:2px solid var(--focus);outline-offset:3px}
+.tools-file-button:has(input:disabled) {cursor:default;opacity:.5}
+.tools-import-targets {margin-bottom:12px}
+.tools-import-targets summary {cursor:pointer;color:var(--accent)}

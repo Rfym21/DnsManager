@@ -1,4 +1,4 @@
-import {useState,type FormEvent} from 'react';
+import {useRef,useState,type FormEvent} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Download,Plus,Upload} from 'lucide-react';
 import {toast} from 'sonner';
@@ -29,6 +29,7 @@ export function AssetBills({assets,initial,clearInitial,user}:{assets:AssetItem[
   const client=useQueryClient();
   const [editing,setEditing]=useState<BillInput|'import'|undefined>(()=>initial?newBill(initial):undefined);
   const [page,setPage]=useState(1);
+  const startRef=useRef<HTMLTableElement>(null);
   const [fields,setFields]=useState(emptyFilters);
   const [filters,setFilters]=useState(emptyFilters);
   const params=queryString(filters);
@@ -60,7 +61,7 @@ export function AssetBills({assets,initial,clearInitial,user}:{assets:AssetItem[
     <LoadingBoundary pending={query.isPending} error={query.error} retry={()=>query.refetch()}>
       {query.data&&!query.error&&(items.length?<>
         <BillTotals totals={query.data.totals}/>
-        <div className="table-card"><div className="table-scroll"><table className="responsive-table" aria-label="账单明细">
+        <div className="table-card"><div className="table-scroll"><table ref={startRef} tabIndex={-1} className="responsive-table bill-table" aria-label="账单明细">
           <thead><tr><th>注册域 / 注册商</th><th>账期</th><th>应付日</th><th>币种</th><th>应付</th><th>实付</th><th>退款</th><th>净支出</th><th>提醒</th><th>操作</th></tr></thead>
           <tbody>{items.slice((current-1)*pageSize,current*pageSize).map(v=><tr key={billKey(v)}>
             <td className="row-title"><strong>{v.name}</strong><span className="cell-secondary">{v.registrar}</span></td><td data-label="账期">{v.period_start}<span className="cell-secondary">至 {v.period_end}</span></td>
@@ -68,7 +69,7 @@ export function AssetBills({assets,initial,clearInitial,user}:{assets:AssetItem[
             <td className="row-actions"><Button onClick={()=>setEditing(editBill(v))}>更新账单</Button></td>
           </tr>)}</tbody>
         </table></div>
-        <Pagination page={current} total={items.length} pageSize={pageSize} onPage={setPage}/></div>
+        <Pagination page={current} total={items.length} pageSize={pageSize} onPage={setPage} startRef={startRef}/></div>
       </>:<EmptyState title={params?'没有匹配的账单':'还没有续费账单'} description={params?'可清除筛选并核对应付月份。':assets.length?'登记一笔续费费用，或导入已有账单。':'请先在「域名资产」中确认资料。'}/>) }
     </LoadingBoundary>
     {editing&&<BillEditor input={editing} assets={assets} onClose={close} onSaved={()=>{close();void client.invalidateQueries({queryKey:['assets',user,'bills']});}}/>}
@@ -78,8 +79,13 @@ export function AssetBills({assets,initial,clearInitial,user}:{assets:AssetItem[
 function BillTotals({totals}:{totals:Report['totals']}){
   return <div className="asset-totals" aria-label="按币种汇总">{totals.map(v=><section className="card stat" key={v.currency}>
     <h3 className="stat-label">{v.currency} 净支出<span>{v.count} 笔</span></h3><div className="stat-value">{v.net}</div>
-    <p>应付 {v.due} · 实付 {v.paid} · 退款 {v.refund}</p>
+    <p className="bill-breakdown"><span>应付 {v.due}</span> · <span>实付 {v.paid}</span> · <span>退款 {v.refund}</span></p>
   </section>)}</div>;
+}
+
+function focusPreview(summary:HTMLParagraphElement|null){
+  summary?.focus({preventScroll:true});
+  summary?.scrollIntoView?.({block:'start'});
 }
 
 function BillEditor({assets,input,onClose,onSaved}:{assets:AssetItem[];input:BillInput|'import';onClose:()=>void;onSaved:()=>void}){
@@ -99,21 +105,21 @@ function BillEditor({assets,input,onClose,onSaved}:{assets:AssetItem[];input:Bil
   }});
   function submit(e:FormEvent){e.preventDefault();if(!save.isPending)save.mutate(!!review);}
   return <Drawer open onClose={onClose} title={review?'确认账单预览':editing?'更新账单':form?'登记账单':'批量导入账单'} description="按注册域、账期和币种识别重复账单。请填写累计金额，净支出为实付减退款。">
-    <form onSubmit={submit}>
+    <form className="bill-editor" onSubmit={submit}>
       {review?<>
-        <p className="asset-summary" role="status">新增 {review.result.created} 笔 · 更新 {review.result.updated} 笔 · 跳过 {review.result.skipped} 笔</p>
+        <p ref={focusPreview} className="asset-summary" role="status" tabIndex={-1}>新增 {review.result.created} 笔 · 更新 {review.result.updated} 笔 · 跳过 {review.result.skipped} 笔</p>
         {review.result.skipped>0&&<p className="asset-summary">以下按本批次的唯一账单汇总，已登记且金额一致的账单只列一次。</p>}
         <BillTotals totals={review.result.totals}/>
-        {review.result.items.map(v=><div className="card" key={billKey(v)}>
+        {review.result.items.map(v=><div className="card bill-preview" key={billKey(v)}>
           <strong>{v.name} · {v.registrar}</strong>
-          <p>{v.period_start} 至 {v.period_end}</p>
-          <p>{v.currency} · 应付 {v.due} · 实付 {v.paid} · 退款 {v.refund} · 净支出 {v.net}</p>
-          <p>应付日 {v.due_date} · 提醒 {reminderStatus(v)}</p>
+          <p><span>{v.period_start}</span> 至 <span>{v.period_end}</span></p>
+          <p>{v.currency} · <span>应付 {v.due}</span> · <span>实付 {v.paid}</span> · <span>退款 {v.refund}</span> · <span>净支出 {v.net}</span></p>
+          <p><span>应付日 {v.due_date}</span> · <span>提醒 {reminderStatus(v)}</span></p>
         </div>)}
       </>:form?<fieldset className="field-set" disabled={save.isPending}>
-        <Field label="登记域名" help={'注册商为 '+form.registrar}><select disabled={editing} value={form.name} onChange={e=>{
+        <Field label="登记域名" showSelection help={'注册商为 '+form.registrar}><select disabled={editing} value={form.name} onChange={e=>{
           const selected=assets.find(v=>v.name===e.target.value);if(selected)setForm(newBill(selected));
-        }}>{assets.map(v=><option value={v.name} key={v.name}>{v.name}</option>)}</select></Field>
+        }}>{editing?<option value={form.name}>{form.name}</option>:assets.map(v=><option value={v.name} key={v.name}>{v.name}</option>)}</select></Field>
         <div className="field-row">
           <Field label="账期开始"><input type="date" required readOnly={editing} value={form.period_start} onChange={e=>setForm({...form,period_start:e.target.value})}/></Field>
           <Field label="账期结束"><input type="date" required readOnly={editing} min={form.period_start} value={form.period_end} onChange={e=>setForm({...form,period_end:e.target.value})}/></Field>

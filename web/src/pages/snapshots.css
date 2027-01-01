@@ -1,8 +1,13 @@
 .snapshot-domain{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:20px}
 .snapshot-domain .field{min-width:0;margin:0;max-width:100%;flex:0 1 420px}
-.snapshot-domain .toolbar-group{align-self:flex-end;padding-bottom:9px}
+.snapshot-domain a{display:inline-flex;align-items:center;min-height:44px}
 .snapshots-page .card-header{flex-wrap:wrap}
 .snapshots-page .card p.snapshot-warning{padding:12px;color:var(--red);border:1px solid var(--border);border-radius:8px;overflow-wrap:anywhere}
+.snapshot-check{display:inline-flex;align-items:center;min-height:44px;gap:8px;padding-inline:10px;margin-inline-start:-10px;cursor:pointer}
+.snapshot-check:has(:disabled){cursor:default}
+.snapshot-check input{flex:none;cursor:inherit}
+.snapshot-timeline h2{scroll-margin-top:16px}
+.snapshot-timeline[aria-busy=true]{min-height:100dvh}
 .snapshot-entry{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:16px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
 .snapshot-meta{display:grid;gap:6px;min-width:0}
 .snapshot-note{margin-bottom:18px;font-size:13px}

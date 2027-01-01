@@ -1,0 +1,57 @@
+.app-shell > .skip-link {
+  position: fixed;
+  z-index: 49;
+  top: 8px;
+  left: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  color: var(--primary-fg);
+  background: var(--primary);
+  transform: translateY(calc(-100% - 16px));
+}
+
+.app-shell > .skip-link:focus {
+  transform: none;
+}
+
+.app-shell #main-content:focus-visible {
+  outline-offset: -3px;
+}
+
+.command-dialog[role=dialog] {
+  --panel-gap: clamp(8px, calc((var(--search-height, 100dvh) - 420px) / 2), 18dvh);
+  top: calc(var(--search-top, 0px) + var(--panel-gap));
+}
+
+.command-dialog [cmdk-root] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--search-height, 100dvh) - var(--panel-gap) - 12px);
+}
+
+.command-dialog [cmdk-root] input {
+  flex: none;
+  outline-offset: -3px;
+  font-size: 16px;
+}
+
+.command-dialog .command-list {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.command-dialog .command-item[data-selected=true] {
+  background: var(--primary);
+  color: var(--primary-fg);
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .command-dialog .command-item[data-selected=true] {
+    background: Highlight;
+    color: HighlightText;
+    outline-color: Highlight;
+    forced-color-adjust: none;
+  }
+}

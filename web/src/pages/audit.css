@@ -1,0 +1,23 @@
+.audit-results details {
+  text-align: start;
+}
+
+:where(.audit-results) summary {
+  cursor: pointer;
+  color: var(--accent);
+  min-height: 28px;
+}
+
+.audit-results summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.audit-results .log-view {
+  text-align: start;
+  max-height: min(500px, 60dvh);
+}
+
+.audit-results tr:has(details[open]) td {
+  vertical-align: top;
+}

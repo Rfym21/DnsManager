@@ -37,7 +37,9 @@ function GroupRow({item,selected,onSelect,review=false}:{item:PlanGroup;selected
  const recommendation=canChange&&item.action==='delete'?'仅移除此任务新增且未经修改的记录。':suggestions[item.kind];
  return <article className="plan-group">
   <div className="plan-group-head">
-   {onSelect&&<input type="checkbox" aria-label={'选择'+groupActions[item.action]+' '+item.name+' '+item.type} checked={selected} onChange={e=>onSelect(e.target.checked)}/>}
+   {onSelect&&<label className="plan-group-select">
+    <input type="checkbox" aria-label={'选择'+groupActions[item.action]+' '+item.name+' '+item.type} checked={selected} onChange={e=>onSelect(e.target.checked)}/>
+   </label>}
    <button type="button" className="plan-disclosure" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
     {expanded?<ChevronDown size={16}/>:<ChevronRight size={16}/>}
     <span className="mono">{item.name} · {item.type}</span>
@@ -54,14 +56,16 @@ function GroupRow({item,selected,onSelect,review=false}:{item:PlanGroup;selected
 }
 
 interface ReviewProps {
- plan:Plan;selected:Map<string,PlanGroup>;onClose:()=>void;submit:()=>void;pending:boolean;error:unknown;report:(error:unknown)=>void;
+ plan:Plan;targetAccount?:string;selected:Map<string,PlanGroup>;onClose:()=>void;submit:()=>void;pending:boolean;error:unknown;report:(error:unknown)=>void;
 }
-function Review({plan,selected,onClose,submit,pending,error,report}:ReviewProps){
+function Review({plan,targetAccount,selected,onClose,submit,pending,error,report}:ReviewProps){
  const[confirmed,setConfirmed]=useState(false);
  const[risk,setRisk]=useState(false);
  const[page,setPage]=useState(1);
  const[inspect,setInspect]=useState(false);
  const[diffPage,setDiffPage]=useState(1);
+ const selectedStart=useRef<HTMLHeadingElement>(null);
+ const excludedStart=useRef<HTMLDivElement>(null);
  const diff=useQuery({
   queryKey:['dns-plan-review',plan.id,plan.version,diffPage],enabled:inspect,retry:false,gcTime:0,
   queryFn:async({signal})=>{
@@ -90,6 +94,7 @@ function Review({plan,selected,onClose,submit,pending,error,report}:ReviewProps)
   <div className="plan-review">
    <div className="change-preview">
     <strong>目标 {plan.zone} · {plan.target_provider}</strong>
+    {targetAccount&&<p>目标账户 {targetAccount}</p>}
     <p>目标域名 ID {plan.target_domain_id}</p>
     <p>新增 {groups.length-updates-deletes} 组 · 更新 {updates} 组 · 删除 {deletes} 组</p>
     <p>目标完整快照共 {plan.target_groups} 组{risky&&'，更新占 '+percentage(updates)+'，删除占 '+percentage(deletes)}</p>
@@ -97,19 +102,21 @@ function Review({plan,selected,onClose,submit,pending,error,report}:ReviewProps)
     <p>计划版本 <span className="mono">{plan.version}</span></p>
     <p>有效至 {formatTime(plan.expires_at)}</p>
    </div>
-   <h3>拟写入组</h3>
+   <h3 ref={selectedStart} tabIndex={-1}>拟写入组</h3>
    {groups.slice((page-1)*reviewSize,page*reviewSize).map(item=><GroupRow item={item} key={item.key} review/>)}
-   {groups.length>reviewSize&&<Pagination page={page} pageSize={reviewSize} total={groups.length} onPage={setPage}/>}
+   {groups.length>reviewSize&&<Pagination page={page} pageSize={reviewSize} total={groups.length} onPage={setPage} startRef={selectedStart}/>}
    {sumGroups(plan)>groups.length&&<Button aria-expanded={inspect} onClick={()=>setInspect(!inspect)}>{inspect?'收起未提交项':'逐页检查未提交项'}</Button>}
-   {inspect&&(diff.isPending?<InlinePending>读取未提交项</InlinePending>:diff.error?<ErrorState inline error={diff.error} retry={()=>diff.refetch()}/>:<>
+   {inspect&&<div className="plan-group-list" role="group" aria-label="未提交项" aria-busy={diff.isPending} ref={excludedStart} tabIndex={-1}>
     <p className="sub">按完整计划分页，仅列出各页未提交的项。</p>
-    {!excluded.length&&<p>本页记录均已选中。</p>}
-    {excluded.map(item=><div className="plan-excluded" key={item.key}>
-     <Badge>{eligible(plan,item)?'未勾选':'必跳过'}</Badge> <span className="mono">{item.name} · {item.type} · {item.line}</span>
-     <p className="sub">{item.reasons?.join('，')||suggestions[item.kind]}</p>
-    </div>)}
-    <Pagination page={diffPage} pageSize={reviewSize} total={diff.data?.pagination?.total} onPage={setDiffPage}/>
-   </>)}
+    {diff.isPending?<InlinePending>读取未提交项</InlinePending>:diff.error?<ErrorState inline error={diff.error} retry={()=>diff.refetch()}/>:<>
+     {!excluded.length&&<p>本页记录均已选中。</p>}
+     {excluded.map(item=><div className="plan-excluded" key={item.key}>
+      <Badge>{eligible(plan,item)?'未勾选':'必跳过'}</Badge> <span className="mono">{item.name} · {item.type} · {item.line}</span>
+      <p className="sub">{item.reasons?.join('，')||suggestions[item.kind]}</p>
+     </div>)}
+     <Pagination page={diffPage} pageSize={reviewSize} total={diff.data?.pagination?.total} onPage={setDiffPage} startRef={excludedStart}/>
+    </>}
+   </div>}
    <label className="check-field"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>我已核对目标、计划版本和选中的 {groups.length} 组记录</label>
    {risky&&<label className="check-field"><input type="checkbox" checked={risk} onChange={e=>setRisk(e.target.checked)}/>我确认更新 {updates} 组、删除 {deletes} 组可能改变在线解析</label>}
    {!!error&&<ErrorState inline error={error}/>}
@@ -118,14 +125,15 @@ function Review({plan,selected,onClose,submit,pending,error,report}:ReviewProps)
 }
 
 interface GroupsProps {
- plan:Plan;expired:boolean;items:PlanGroup[];total?:number;page:number;pageSize:number;kind?:GroupKind;loading:boolean;
+ plan:Plan;targetAccount?:string;expired:boolean;items:PlanGroup[];total?:number;page:number;pageSize:number;kind?:GroupKind;loading:boolean;
  onPage:(page:number)=>void;onKind:(kind?:GroupKind)=>void;report:(error:unknown)=>void;
 }
-export function PlanGroups({plan,expired,items,total,page,pageSize,kind,loading,onPage,onKind,report}:GroupsProps){
+export function PlanGroups({plan,targetAccount,expired,items,total,page,pageSize,kind,loading,onPage,onKind,report}:GroupsProps){
  const navigate=useNavigate();
  const{confirmRisk,riskDialog}=useBatchRisk();
  const[selected,setSelected]=useState(new Map<string,PlanGroup>());
  const[review,setReview]=useState(false);
+ const groupsStart=useRef<HTMLDivElement>(null);
  const inFlight=useRef(false);
  const attempt=useRef({selection:'',key:''});
  const writable=plan.status==='ready'&&plan.can_apply&&!!plan.version&&!expired;
@@ -171,11 +179,13 @@ export function PlanGroups({plan,expired,items,total,page,pageSize,kind,loading,
    <Button variant="primary" disabled={loading||!selected.size||selected.size>maxGroups} onClick={()=>{apply.reset();setReview(true);}}>核对写入范围</Button>
    {selected.size>maxGroups&&<span role="alert">单次最多选择 {maxGroups} 组，请减少选择。</span>}
   </div>}
-  {loading?<InlinePending>正在读取分组</InlinePending>:<>
-   {items.length?items.map(item=><GroupRow key={item.key} item={item} selected={selected.has(item.key)} onSelect={writable&&eligible(plan,item)?checked=>toggle([item],checked):undefined}/>):<EmptyState title="没有符合条件的记录组"/>}
-   <Pagination page={page} pageSize={pageSize} total={total} onPage={onPage}/>
-  </>}
-  {review&&writable&&<Review plan={plan} selected={selected} onClose={()=>setReview(false)} pending={apply.isPending} error={apply.error} submit={submit} report={report}/>}
+  <div className="plan-group-list" role="group" aria-label="差异记录组" aria-busy={loading} ref={groupsStart} tabIndex={-1}>
+   {loading?<InlinePending>正在读取分组</InlinePending>:<>
+    {items.length?items.map(item=><GroupRow key={item.key} item={item} selected={selected.has(item.key)} onSelect={writable&&eligible(plan,item)?checked=>toggle([item],checked):undefined}/>):<EmptyState title="没有符合条件的记录组"/>}
+    <Pagination page={page} pageSize={pageSize} total={total} onPage={onPage} startRef={groupsStart}/>
+   </>}
+  </div>
+  {review&&writable&&<Review plan={plan} targetAccount={targetAccount} selected={selected} onClose={()=>setReview(false)} pending={apply.isPending} error={apply.error} submit={submit} report={report}/>}
   {riskDialog}
  </section>;
 }

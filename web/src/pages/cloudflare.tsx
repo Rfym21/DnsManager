@@ -1,18 +1,32 @@
-import {useState} from 'react';
+import {useMemo,useState} from 'react';
 import {useQuery,useMutation} from '@tanstack/react-query';
 import {useSearchParams} from 'react-router-dom';
 import {CheckSquare,KeyRound,Pencil,Plus,RefreshCw,Trash2} from 'lucide-react';
 import {toast} from 'sonner';
 import {api,errorMessage} from '../lib/api';
+import {accountLabels,domainLabels} from '../lib/domain-labels';
 import type {Account,Domain,List} from '../lib/types';
 import {Badge,Button,Confirm,CopyButton,Drawer,EmptyState,ErrorState,Field,IconButton,LoadingBoundary,PageHeader} from '../components/ui';
+import './cloudflare.css';
 
 type BatchResult={items:{target:string;success:boolean;error?:string}[];succeeded:number;failed:number};
 const lines=(value:string)=>value.split(/[\n,]/).map(v=>v.trim()).filter(Boolean);
 function OperationResult({result}:{result?:BatchResult}){return result?<div className="change-preview"><p>{result.succeeded} 项成功 · {result.failed} 项失败</p>{result.items.map((item,i)=><p key={i} className="mono">{item.target} · {item.success?'已完成':item.error}</p>)}</div>:null;}
+function TXTTargets({items,accountNames}:{items:Domain[];accountNames:ReadonlyMap<string,string>}){
+ return <>
+   <thead><tr><th>域名</th><th>平台</th><th>平台账户</th></tr></thead>
+   <tbody>{items.map(domain=><tr key={domain.id}>
+     <td className="row-title mono">{domain.name}</td>
+     <td data-label="平台">{domain.provider}</td>
+     <td data-label="平台账户" className="cloudflare-account">{accountNames.get(domain.account_id)??domain.account_id}</td>
+   </tr>)}</tbody>
+ </>;
+}
 export function CloudflarePage(){
  const[params,setParams]=useSearchParams();const domainId=params.get('domain_id')??'';const accountId=params.get('account_id')??'';const kind=params.get('tab')??'hostnames';
  const domains=useQuery({queryKey:['domains','cloudflare'],queryFn:({signal})=>api<List<Domain>>('/domains',{signal})});const accounts=useQuery({queryKey:['accounts'],queryFn:({signal})=>api<List<Account>>('/accounts',{signal})});
+ const domainNames=useMemo(()=>domainLabels(domains.data?.items??[],true),[domains.data?.items]);
+ const accountNames=useMemo(()=>accountLabels(accounts.data?.items??[]),[accounts.data?.items]);
  const[editing,setEditing]=useState<any>();const[deleting,setDeleting]=useState<any>();const[error,setError]=useState<unknown>();const[form,setForm]=useState({hostname:'',origin:'',name:'',method:'txt',tls:'1.2'});const[selected,setSelected]=useState<string[]>([]);const[batch,setBatch]=useState<'add'|'update'|'delete'>();const[batchNames,setBatchNames]=useState('');const[result,setResult]=useState<BatchResult>();
  const accountMode=kind==='tunnels';const scope=accountMode?accountId:domainId;const path=accountMode?`/accounts/${accountId}/cloudflare/tunnels`:`/domains/${domainId}/cloudflare/${kind}`;
  const query=useQuery({queryKey:['cloudflare',scope,kind],queryFn:({signal})=>api<any>(path,{signal}),enabled:!!scope,retry:1});const items=query.data?.items??(query.data?.origin?[query.data]:[]);
@@ -26,19 +40,37 @@ export function CloudflarePage(){
  function edit(item:any){setEditing(item??null);setError(undefined);setForm({hostname:item?.hostname??'',origin:item?.custom_origin_server??item?.origin??'',name:item?.name??'',method:item?.ssl?.method??'txt',tls:item?.ssl?.settings?.min_tls_version??'1.2'});}
  function selectTab(id:string){setSelected([]);setResult(undefined);setVerification(undefined);setVerificationResult(undefined);setEditing(undefined);setBatch(undefined);setDeleting(undefined);setDetail(undefined);setError(undefined);setParams(p=>{p.set('tab',id);return p;});}
  const sslFields=<><Field label="证书验证方式"><select value={form.method} onChange={e=>setForm({...form,method:e.target.value})}><option value="txt">TXT</option><option value="http">HTTP</option></select></Field><Field label="最低 TLS 版本"><select value={form.tls} onChange={e=>setForm({...form,tls:e.target.value})}>{['1.0','1.1','1.2','1.3'].map(v=><option key={v}>{v}</option>)}</select></Field><Field label="自定义源站（留空清除）"><input placeholder="origin.example.com" value={form.origin} onChange={e=>setForm({...form,origin:e.target.value})}/></Field></>;
- const targetField=<Field label="写入验证记录的管理域名"><select required value={targetDomain} onChange={e=>setTargetDomain(e.target.value)}><option value="">选择对应的DNS管理域名</option>{domains.data?.items.map(d=><option value={d.id} key={d.id}>{d.name} · {d.provider}</option>)}</select></Field>;
+ const targetField=<Field label="写入验证记录的管理域名" showSelection>
+   <select required value={targetDomain} onChange={e=>setTargetDomain(e.target.value)}>
+     <option value="">选择对应的DNS管理域名</option>
+     {domains.data?.items.map(d=><option value={d.id} key={d.id}>{domainNames.get(d.id)}</option>)}
+   </select>
+ </Field>;
  return <><PageHeader title="Cloudflare 增强" description="管理自定义主机验证、源站与账户 Tunnel。" action={scope&&['hostnames','fallback','tunnels'].includes(kind)&&<Button variant="primary" onClick={()=>edit(null)}><Plus size={16}/>{kind==='fallback'?'设置源站':'新增配置'}</Button>}/>
- <Field label={accountMode?'Cloudflare 账户':'Cloudflare 域名'}><select value={scope} onChange={e=>{setSelected([]);setParams(p=>{p.set(accountMode?'account_id':'domain_id',e.target.value);return p;});}}><option value="">选择{accountMode?'账户':'域名'}</option>{accountMode?accounts.data?.items.filter(a=>a.provider==='cloudflare').map(a=><option key={a.id} value={a.id}>{a.name}</option>):domains.data?.items.filter(d=>d.provider==='cloudflare').map(d=><option value={d.id} key={d.id}>{d.name}</option>)}</select></Field>
- <div className="tabs">{tabs.map(([id,label])=><button key={id} className={`tab ${kind===id?'active':''}`} onClick={()=>selectTab(id)}>{label}</button>)}</div>
+ <Field label={accountMode?'Cloudflare 账户':'Cloudflare 域名'} showSelection>
+   <select value={scope} onChange={e=>{setSelected([]);setParams(p=>{p.set(accountMode?'account_id':'domain_id',e.target.value);return p;});}}>
+     <option value="">选择{accountMode?'账户':'域名'}</option>
+     {accountMode
+       ?accounts.data?.items.filter(a=>a.provider==='cloudflare').map(a=><option key={a.id} value={a.id}>{accountNames.get(a.id)}</option>)
+       :domains.data?.items.filter(d=>d.provider==='cloudflare').map(d=><option value={d.id} key={d.id}>{domainNames.get(d.id)}</option>)}
+   </select>
+ </Field>
+ <div className="tabs cloudflare-tabs" role="group" aria-label="Cloudflare 功能">
+   {tabs.map(([id,label])=><button key={id} className={`tab ${kind===id?'active':''}`} aria-current={kind===id?'page':undefined} onClick={()=>selectTab(id)}>{label}</button>)}
+ </div>
  {!scope?<EmptyState title={`选择一个 Cloudflare ${accountMode?'账户':'域名'}`}/>:<><div className="toolbar"><span className="sub">{tabs.find(t=>t[0]===kind)?.[1]}</span>{kind==='hostnames'&&<div className="actions"><Button onClick={()=>{setBatch('add');setError(undefined);setResult(undefined);}}>批量添加</Button><Button disabled={!selected.length} onClick={()=>{setBatch('update');setError(undefined);setResult(undefined);}}>修改所选</Button><Button variant="danger" disabled={!selected.length} onClick={()=>{setBatch('delete');setError(undefined);setResult(undefined);}}>删除所选</Button></div>}<Button pending={query.isFetching} onClick={()=>query.refetch()}><RefreshCw size={16}/>刷新</Button></div><OperationResult result={result}/>
  <LoadingBoundary pending={query.isPending} error={query.error} hasData={!!query.data} retry={()=>query.refetch()}>{kind==='dcv'?<section className="card"><h2>DCV 委派</h2><p className="mono">{query.data?.uuid??'暂未分配 UUID'}{query.data?.uuid&&<CopyButton value={query.data.uuid}/>}</p><form onSubmit={e=>{e.preventDefault();verify.mutate(undefined);}}>{targetField}<Field label="委派证书域名"><textarea required placeholder="每行一个域名，例如 example.com" value={delegateNames} onChange={e=>setDelegateNames(e.target.value)}/></Field><p className="sub">将在目标域名添加 _acme-challenge CNAME，保留已存在的其他解析。</p><Button type="submit" variant="primary" pending={verify.isPending}>写入 DCV 委派记录</Button></form>{!!error&&<ErrorState inline error={error}/>}<OperationResult result={verificationResult}/></section>:<div className="table-card"><div className="table-scroll" hidden={!items.length}><table className="responsive-table">
+        {kind==='hostnames/txt-targets'?<TXTTargets items={items} accountNames={accountNames}/>:<>
         <thead><tr>{kind==='hostnames'&&<th className="row-select"><label><input type="checkbox" aria-label="全选主机名" checked={!!items.length&&selected.length===items.length} onChange={e=>setSelected(e.target.checked?items.map((i:any)=>i.id):[])}/><span className="mobile-label">全选主机名</span></label></th>}<th>名称 / 主机</th><th>状态</th><th>验证 / 目标</th><th>操作</th></tr></thead>
         <tbody>{items.map((item:any,i:number)=><tr key={item.id??i}>{kind==='hostnames'&&<td className="row-select"><label><input type="checkbox" aria-label={`选择 ${item.hostname}`} checked={selected.includes(item.id)} onChange={e=>setSelected(e.target.checked?[...selected,item.id]:selected.filter(v=>v!==item.id))}/></label></td>}
           <td className="row-title mono">{item.hostname??item.name??item.txt_name??item.origin??item.id}</td>
           <td data-label="状态"><Badge tone={item.status==='active'?'success':'neutral'}>{item.status??item.ssl?.status??'—'}</Badge></td>
-          <td data-label="验证 / 目标">{item.ssl?.validation_records?.map((r:any,j:number)=><div key={j} className="mono">{r.txt_name}: {r.txt_value}<CopyButton value={r.txt_value??''}/></div>)??item.txt_value??item.custom_origin_server??item.origin??item.provider??'—'}</td>
+          <td data-label="验证 / 目标">{item.ssl?.validation_records?.map((r:any,j:number)=>
+            <div key={j} className="mono">{r.txt_name}: <span className="record-value">{r.txt_value}</span><CopyButton value={r.txt_value??''}/></div>
+          )??(item.txt_value!=null?<span className="mono record-value">{item.txt_value}</span>:item.custom_origin_server??item.origin??item.provider??'—')}</td>
           <td className="row-actions"><div className="actions" style={{justifyContent:'flex-end'}}>{kind==='tunnels'?<Button onClick={()=>setDetail(item)}>管理</Button>:<>{kind==='hostnames'&&<><IconButton label="刷新验证" onClick={()=>refresh.mutate(item.id)}><RefreshCw size={15}/></IconButton><IconButton label="写入TXT验证" onClick={()=>{setVerification(item);setVerificationResult(undefined);setError(undefined);setTargetDomain('');}}><CheckSquare size={15}/></IconButton></>}{['hostnames','fallback'].includes(kind)&&<IconButton label="编辑配置" onClick={()=>edit(item)}><Pencil size={15}/></IconButton>}</>}{['hostnames','fallback','tunnels'].includes(kind)&&<IconButton label="删除配置" onClick={()=>setDeleting(item)}><Trash2 size={15}/></IconButton>}</div></td>
         </tr>)}</tbody>
+        </>}
       </table></div>{!items.length&&<EmptyState title="暂无增强配置"/>}</div>}</LoadingBoundary></>}
  <Drawer open={editing!==undefined} onClose={()=>setEditing(undefined)} title={`配置 ${tabs.find(t=>t[0]===kind)?.[1]}`} footer={<><Button onClick={()=>setEditing(undefined)}>取消</Button><Button variant="primary" pending={save.isPending} form="cf-form" type="submit">提交配置</Button></>}><form id="cf-form" onSubmit={e=>{e.preventDefault();save.mutate();}}>{!!error&&<ErrorState inline error={error}/>}<Field label={kind==='hostnames'?'主机名':kind==='tunnels'?'Tunnel 名称':'源站'}><input required className="mono" value={kind==='hostnames'?form.hostname:kind==='tunnels'?form.name:form.origin} onChange={e=>setForm({...form,[kind==='hostnames'?'hostname':kind==='tunnels'?'name':'origin']:e.target.value})}/></Field>{kind==='hostnames'&&sslFields}</form></Drawer>
  <Drawer open={!!batch} onClose={()=>setBatch(undefined)} title={`批量${batch==='add'?'添加':batch==='update'?'修改':'删除'}主机名`} footer={<Button variant={batch==='delete'?'danger':'primary'} pending={batchMutation.isPending} form="cf-batch" type="submit">提交{batch==='add'?'添加':`${selected.length}项`}</Button>}><form id="cf-batch" onSubmit={e=>{e.preventDefault();batchMutation.mutate();}}>{!!error&&<ErrorState inline error={error}/>}<OperationResult result={result}/>{batch==='add'?<Field label="主机名列表"><textarea required rows={8} placeholder="每行一个域名" value={batchNames} onChange={e=>setBatchNames(e.target.value)}/></Field>:<p>已选 {selected.length} 个主机名。</p>}{batch!=='delete'&&sslFields}</form></Drawer>

@@ -1,0 +1,14 @@
+.mcp-address {
+  display:grid;
+  grid-template-columns:max-content minmax(0,1fr) auto;
+  align-items:center;
+  gap:4px 8px;
+  width:fit-content;
+  max-width:100%;
+}
+.created-token h3 {scroll-margin-block-start:16px}
+.created-token .icon-button {flex:none}
+@media (max-width:400px) {
+  .mcp-address {grid-template-columns:minmax(0,1fr) auto}
+  .mcp-address>span {grid-column:1/-1}
+}
