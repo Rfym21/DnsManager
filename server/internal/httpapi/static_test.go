@@ -121,9 +121,50 @@ func TestEmbeddedFrontendAssets(t *testing.T) {
 	}
 }
 
+func TestEmbeddedFrontendBrandAssets(t *testing.T) {
+	t.Chdir(t.TempDir())
+	a := New(nil, config.Config{})
+	files := webui.Files()
+	index, err := fs.ReadFile(files, "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, asset := range []struct{ name, contentType string }{
+		{"logo.svg", "image/svg+xml"},
+		{"favicon.svg", "image/svg+xml"},
+		{"favicon.ico", "image/vnd.microsoft.icon"},
+		{"apple-touch-icon.png", "image/png"},
+	} {
+		t.Run(asset.name, func(t *testing.T) {
+			url := "/" + asset.name
+			if asset.name != "logo.svg" && !bytes.Contains(index, []byte(`href="`+url+`"`)) {
+				t.Fatalf("index must link to %s from every route", url)
+			}
+			content, err := fs.ReadFile(files, asset.name)
+			if err != nil || len(content) == 0 {
+				t.Fatalf("missing or empty embedded image %s: %v", url, err)
+			}
+			for _, method := range []string{http.MethodGet, http.MethodHead} {
+				w := httptest.NewRecorder()
+				a.Router.ServeHTTP(w, httptest.NewRequest(method, url, nil))
+				mime, _, _ := strings.Cut(w.Header().Get("Content-Type"), ";")
+				if mime != asset.contentType && !(asset.name == "favicon.ico" && mime == "image/x-icon") {
+					t.Errorf("%s %s: unexpected media type %q", method, url, mime)
+				}
+				if w.Code != http.StatusOK || w.Header().Get("Content-Length") != strconv.Itoa(len(content)) {
+					t.Fatalf("%s %s: status %d, headers %v", method, url, w.Code, w.Header())
+				}
+				if method == http.MethodGet && !bytes.Equal(w.Body.Bytes(), content) || method == http.MethodHead && w.Body.Len() != 0 {
+					t.Fatalf("%s %s: incorrect response body", method, url)
+				}
+			}
+		})
+	}
+}
+
 func TestEmbeddedFrontendRejectsMissingAssetsAndInvalidPaths(t *testing.T) {
 	a := New(nil, config.Config{})
-	for _, route := range []string{"/assets", "/assets/", "/assets/missing.js", "/assets/missing", "/missing.css", "/favicon.ico", "/../index.html", "/assets/%2e%2e/index.html", "/assets%5cindex.js", "/assets//index.js", "/ddns/update/", "/ddns/update/missing?token=fixture"} {
+	for _, route := range []string{"/assets", "/assets/", "/assets/missing.js", "/assets/missing", "/missing.css", "/missing.ico", "/../index.html", "/assets/%2e%2e/index.html", "/assets%5cindex.js", "/assets//index.js", "/ddns/update/", "/ddns/update/missing?token=fixture"} {
 		t.Run(route, func(t *testing.T) {
 			w := httptest.NewRecorder()
 			a.Router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, route, nil))

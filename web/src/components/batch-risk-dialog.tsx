@@ -31,12 +31,12 @@ export function RiskDialog({review, finish}: {review: Review; finish: (approved:
             <h3 className="mono">{d.domain}</h3>
             <ul>{d.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
           </div>)}
-          <div className="table-scroll"><table>
+          <div className="table-scroll"><table className="responsive-table">
             <thead><tr><th>操作</th><th>主机与域名</th><th>类型</th><th>线路</th></tr></thead>
             <tbody>{rows.slice((page-1)*size, page*size).map(({domain, group}, i) => <tr key={i}>
-              <td>{labels[group.operation] ?? group.operation}</td>
-              <td className="mono">{group.name || '@'}<span className="cell-secondary">{domain.domain}</span></td>
-              <td>{group.type}</td><td>{group.line || '默认'}</td>
+              <td className="row-title">{labels[group.operation] ?? group.operation}</td>
+              <td className="mono" data-label="主机与域名">{group.name || '@'}<span className="cell-secondary">{domain.domain}</span></td>
+              <td data-label="类型">{group.type}</td><td data-label="线路">{group.line || '默认'}</td>
             </tr>)}</tbody>
           </table></div>
           <Pagination page={page} pageSize={size} total={rows.length} onPage={setPage}/>

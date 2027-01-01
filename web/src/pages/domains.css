@@ -1,0 +1,40 @@
+.domain-category,.domain-remark {overflow-wrap:anywhere}
+.domain-name {min-width:158px}
+.domain-category {min-width:80px}
+.domain-expiry {min-width:120px}
+.domain-actions .actions {justify-content:flex-end}
+
+@container results (max-width:860px) {
+  .domain-table tbody tr {grid-template-columns:auto fit-content(40%) minmax(0,1fr);align-items:center;row-gap:0;padding-block:4px}
+  .domain-name,.domain-expiry,.domain-remark,.domain-actions {grid-column:2/4}
+  .domain-name a {display:flex;align-items:center;width:fit-content;max-width:100%;min-height:44px;padding-block:6px;font-size:16px;font-weight:600}
+  .domain-provider {grid-column:2}
+  .domain-provider span {display:inline-block;border-radius:5px;padding:1px 7px;background:var(--muted);font-size:12px}
+  .domain-table td.domain-category {display:flex;align-items:baseline;gap:5px;padding-left:12px;color:var(--sub)}
+  .domain-category svg {flex:none;align-self:flex-start;margin-top:3px}
+  .domain-table td.domain-expiry {display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;margin-top:7px}
+  .domain-expiry .cell-secondary {margin:0;white-space:nowrap}
+  .domain-expiry .mobile-label,.domain-remark .mobile-label {margin-right:8px;color:var(--sub)}
+  .domain-remark {margin-top:5px}
+  .domain-table td.domain-no-remark {display:none}
+  .domain-actions {margin:4px -8px 0}
+  .domain-actions .actions {justify-content:flex-start;gap:2px}
+  .domain-actions .btn {padding-inline:7px}
+  .domain-actions a:first-child {color:var(--accent)}
+  .domain-actions button:first-of-type {margin-left:auto}
+}
+
+@container results (min-width:601px) and (max-width:860px) {
+  .domain-table tbody tr {grid-template-columns:auto fit-content(25%) minmax(0,1fr) auto;padding-bottom:12px}
+  .domain-actions {grid-column:4;grid-row:1/5;margin-left:24px}
+  .domain-actions .actions {justify-content:flex-end;gap:6px}
+}
+
+@container results (max-width:320px) {
+  .domain-actions {grid-column:1/-1}
+}
+
+@media (max-width:640px) {
+  .domains-page .header-actions {width:100%}
+  .domains-page .header-actions .btn {flex:auto}
+}

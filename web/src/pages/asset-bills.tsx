@@ -60,12 +60,12 @@ export function AssetBills({assets,initial,clearInitial,user}:{assets:AssetItem[
     <LoadingBoundary pending={query.isPending} error={query.error} retry={()=>query.refetch()}>
       {query.data&&!query.error&&(items.length?<>
         <BillTotals totals={query.data.totals}/>
-        <div className="table-card"><div className="table-scroll"><table aria-label="账单明细">
+        <div className="table-card"><div className="table-scroll"><table className="responsive-table" aria-label="账单明细">
           <thead><tr><th>注册域 / 注册商</th><th>账期</th><th>应付日</th><th>币种</th><th>应付</th><th>实付</th><th>退款</th><th>净支出</th><th>提醒</th><th>操作</th></tr></thead>
           <tbody>{items.slice((current-1)*pageSize,current*pageSize).map(v=><tr key={billKey(v)}>
-            <td><strong>{v.name}</strong><span className="cell-secondary">{v.registrar}</span></td><td>{v.period_start}<span className="cell-secondary">至 {v.period_end}</span></td>
-            <td>{v.due_date}</td><td>{v.currency}</td><td>{v.due}</td><td>{v.paid}</td><td>{v.refund}</td><td><strong>{v.net}</strong></td><td>{reminderStatus(v)}</td>
-            <td><Button onClick={()=>setEditing(editBill(v))}>更新账单</Button></td>
+            <td className="row-title"><strong>{v.name}</strong><span className="cell-secondary">{v.registrar}</span></td><td data-label="账期">{v.period_start}<span className="cell-secondary">至 {v.period_end}</span></td>
+            <td data-label="应付日">{v.due_date}</td><td data-label="币种">{v.currency}</td><td data-label="应付">{v.due}</td><td data-label="实付">{v.paid}</td><td data-label="退款">{v.refund}</td><td data-label="净支出"><strong>{v.net}</strong></td><td data-label="提醒">{reminderStatus(v)}</td>
+            <td className="row-actions"><Button onClick={()=>setEditing(editBill(v))}>更新账单</Button></td>
           </tr>)}</tbody>
         </table></div>
         <Pagination page={current} total={items.length} pageSize={pageSize} onPage={setPage}/></div>

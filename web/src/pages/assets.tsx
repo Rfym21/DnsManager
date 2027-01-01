@@ -61,12 +61,12 @@ function Ledger({user}:{user:string}){
               <span className="sub">已登记 {registered.length} · 待确认 {assets.length-registered.length}</span></div>
             <Button variant="primary" onClick={()=>setEditing(null)}><Plus size={16}/>登记资产</Button>
           </div>
-          <div className="table-card"><div className="table-scroll"><table aria-label="域名资产"><thead><tr>
+          <div className="table-card"><div className="table-scroll"><table className="responsive-table" aria-label="域名资产"><thead><tr>
             <th>注册域 / 托管来源</th><th>注册商</th><th>负责人</th><th>到期日</th><th>续费方式</th><th>币种</th><th>操作</th>
           </tr></thead><tbody>{filtered.slice((current-1)*pageSize,current*pageSize).map(v=><tr key={v.name}>
-            <td><strong>{v.name}</strong><span className="cell-secondary">{v.sources.length} 个托管实例 · {v.version?'已登记':'待确认'}</span></td>
-            <td>{v.registrar||'—'}</td><td>{v.owner||'—'}</td><td>{v.expires_on||'—'}</td><td>{v.version?renewals[v.renewal]:'—'}</td><td>{v.currency||'—'}</td>
-            <td><div className="actions"><Button onClick={()=>setEditing(v)}>{v.version?'编辑':'确认资料'}</Button>
+            <td className="row-title"><strong>{v.name}</strong><span className="cell-secondary">{v.sources.length} 个托管实例 · {v.version?'已登记':'待确认'}</span></td>
+            <td data-label="注册商">{v.registrar||'—'}</td><td data-label="负责人">{v.owner||'—'}</td><td data-label="到期日">{v.expires_on||'—'}</td><td data-label="续费方式">{v.version?renewals[v.renewal]:'—'}</td><td data-label="币种">{v.currency||'—'}</td>
+            <td className="row-actions"><div className="actions"><Button onClick={()=>setEditing(v)}>{v.version?'编辑':'确认资料'}</Button>
               {v.version>0&&<Button onClick={()=>{setNewBill(v);setBilling(true);}}>记账</Button>}</div></td>
           </tr>)}</tbody></table></div>
           {!filtered.length&&<EmptyState title={search?'没有匹配的资产':'还没有域名资产'} description={search?'请尝试其他关键词。':'可以手动登记注册域。已接入的托管域会自动出现在这里，确认资料后即可记账。'}/>}

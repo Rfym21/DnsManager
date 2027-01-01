@@ -25,10 +25,10 @@ function Status({value}:{value:string}){
 
 function Endpoints({result}:{result:Evidence}){
  if(!result.endpoints?.length)return <p>尚未取得端点握手结果。</p>;
- return <div className="table-scroll"><table><thead><tr><th>端点</th><th>核验结果</th><th>证书到期</th><th>实际 SHA-256 摘要</th></tr></thead>
+ return <div className="table-scroll"><table className="responsive-table"><thead><tr><th>端点</th><th>核验结果</th><th>证书到期</th><th>实际 SHA-256 摘要</th></tr></thead>
   <tbody>{result.endpoints.map((endpoint,index)=><tr key={index}>
-   <td><code>{endpoint.address}</code></td><td><Status value={endpoint.status}/></td><td>{time(endpoint.not_after)}</td>
-   <td className="check-digests">{endpoint.fingerprint?<><span className="sub">叶证书</span> <code>{endpoint.fingerprint}</code><br/><span className="sub">证书链</span> <code>{endpoint.chain??'—'}</code></>:'—'}</td>
+   <td className="row-title"><code>{endpoint.address}</code></td><td data-label="核验结果"><Status value={endpoint.status}/></td><td data-label="证书到期">{time(endpoint.not_after)}</td>
+   <td className="check-digests" data-label="SHA-256">{endpoint.fingerprint?<><span className="sub">叶证书</span> <code>{endpoint.fingerprint}</code><br/><span className="sub">证书链</span> <code>{endpoint.chain??'—'}</code></>:'—'}</td>
   </tr>)}</tbody>
  </table></div>;
 }

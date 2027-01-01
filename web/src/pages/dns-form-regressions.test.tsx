@@ -17,7 +17,7 @@ const excelResult = {
 
 // Keep the actual API client, request serialization, authentication, and page components.
 // No request, including an unexpected one, may reach the network.
-function mount(path: string) {
+function mount(path: string, domainID?: string) {
   const writes: { path: string; body: Record<string, unknown> }[] = [];
   const previews: { target: FormDataEntryValue | null; resolve: (response: Response) => void }[] = [];
   const fetchStub = vi.fn(async (input: string, init?: RequestInit) => {
@@ -34,7 +34,7 @@ function mount(path: string) {
       if (route === '/api/v1/domains/A/records') return Response.json({ id: 'created' });
     }
     switch (route) {
-      case '/api/v1/auth/me': return Response.json({ user: { id: 'admin', role: 'admin' } });
+      case '/api/v1/auth/me': return Response.json({ user: { id: 'admin', role: 'admin' }, domain_id: domainID });
       case '/api/v1/domains': return Response.json({
         items: url.searchParams.has('page') ? [url.searchParams.get('page') === '2' ? domainB : domainA] : [domainA, domainB],
         pagination: { total: 51 },
@@ -71,6 +71,95 @@ function mount(path: string) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it('收起筛选保留已选条件，清除空结果的筛选后恢复域名列表', async () => {
+  const { client, router } = mount('/domains?page=2&sort=expires_at');
+  fireEvent.click(await screen.findByLabelText('选择域名 b.test'));
+  const toggle = screen.getByRole('button', { name: '筛选与排序，已启用 1 项' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(toggle);
+  const fields = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(within(fields).getByLabelText('域名排序')).toHaveValue('expires_at');
+  fireEvent.change(within(fields).getByLabelText('到期状态'), { target: { value: 'expired' } });
+  await screen.findByLabelText('选择域名 a.test');
+  expect(screen.queryByLabelText('批量操作')).toBeNull();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(toggle).toHaveAccessibleName('筛选与排序，已启用 2 项');
+  expect(router.state.location.search).toBe('?sort=expires_at&expiry_status=expired');
+  client.setQueryData(['domains', 'sort=expires_at&expiry_status=expired'], { items: [] });
+  fireEvent.click(await screen.findByRole('button', { name: '清除筛选' }));
+  expect(await screen.findByRole('link', { name: 'a.test' })).toHaveAttribute('href', '/domains/A');
+  expect(toggle).toHaveAccessibleName('筛选与排序');
+  expect(router.state.location.search).toBe('');
+});
+
+it('连续调整筛选和排序时合并条件，历史导航后沿用当前地址', async () => {
+  const { router } = mount('/domains?page=2');
+  await screen.findByLabelText('选择域名 b.test');
+  fireEvent.click(screen.getByRole('button', { name: '筛选与排序' }));
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText('到期状态'), { target: { value: 'valid' } });
+    fireEvent.change(screen.getByLabelText('域名排序'), { target: { value: 'expires_at' } });
+  });
+  expect(router.state.location.search).toBe('?expiry_status=valid&sort=expires_at');
+  await act(async () => { await router.navigate('/domains?category=test'); });
+  fireEvent.change(screen.getByLabelText('到期状态'), { target: { value: 'unknown' } });
+  await waitFor(() => expect(router.state.location.search).toBe('?category=test&expiry_status=unknown'));
+});
+
+it('长域名只渲染一组勾选与操作，并保留备注、提醒和授权链接', async () => {
+  const { client } = mount('/domains');
+  await screen.findByLabelText('选择域名 a.test');
+  const name = 'long-'.repeat(10) + 'host.example.test';
+  client.setQueryData(['domains', ''], { items: [
+    { ...domainA, name, remark: '业务站点', expiry_notice_enabled: true, permissions: ['dns:read'] },
+    { ...domainB, permissions: ['dns:read', 'dns:restricted'] },
+  ] });
+  const link = await screen.findByRole('link', { name });
+  const row = within(link.closest('tr')!);
+  expect(row.getByRole('link', { name: '记录' })).toHaveAttribute('href', link.getAttribute('href'));
+  expect(row.getByRole('link', { name: '快照' })).toHaveAttribute('href', '/snapshots?domainId=A');
+  expect(row.getByRole('link', { name: '拓扑' })).toHaveAttribute('href', '/topology?domainId=A');
+  expect(row.getByText('提醒已开启')).toBeInTheDocument();
+  expect(row.getByText('业务站点')).toBeInTheDocument();
+  expect(row.getByRole('button', { name: '编辑 ' + name })).toBeEnabled();
+  expect(row.getByRole('button', { name: '移除 ' + name })).toBeEnabled();
+  expect(screen.getAllByRole('link', { name: '快照' })).toHaveLength(1);
+  fireEvent.click(screen.getByText('全选本页'));
+  expect(screen.getByLabelText('选择域名 ' + name)).toBeChecked();
+  expect(screen.getByLabelText('选择域名 b.test')).toBeChecked();
+});
+
+it('单域会话不展示全选、管理或跨域入口', async () => {
+  const { client } = mount('/domains', 'A');
+  await screen.findByRole('link', { name: 'a.test' });
+  client.setQueryData(['domains', ''], { items: [{ ...domainA, remark: '单域测试', permissions: ['dns:read'] }] });
+  await screen.findByText('单域测试');
+  expect(screen.getByRole('link', { name: '记录' })).toHaveAttribute('href', '/domains/A');
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(screen.queryByRole('button', { name: /添加域名|编辑|移除/ })).toBeNull();
+  expect(screen.queryByRole('link', { name: /快照|拓扑/ })).toBeNull();
+});
+
+it('解析记录可清除收起的线路筛选，长记录值保留复制和批量选择入口', async () => {
+  const { client, router } = mount('/domains/A?line=default');
+  expect(await screen.findByText('没有匹配记录')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
+  await screen.findByText('还没有解析记录');
+  expect(router.state.location.search).toBe('');
+  const value = 'test-value-'.repeat(20);
+  client.setQueryData(['records', 'A', ''], { items: [
+    { id: 'item', name: 'www', type: 'TXT', value, line: '默认', enabled: true, ttl: 300 },
+  ] });
+  const row = within((await screen.findByText(value)).closest('tr')!);
+  expect(row.getByRole('button', { name: '复制 www 记录值' })).toBeEnabled();
+  expect(row.getByRole('button', { name: '详情 TXT www' })).toBeEnabled();
+  fireEvent.click(screen.getByText('全选本页'));
+  expect(row.getByLabelText('选择 TXT www')).toBeChecked();
+  expect(screen.getByText('已选择当前页 1 条')).toBeInTheDocument();
 });
 
 it('后退到第 1 页后，批量删除只发送当前页重新勾选的域名', async () => {

@@ -45,11 +45,11 @@ function JobList(){
   </select></div>
   <LoadingBoundary pending={query.isPending} error={query.error} hasData={!!list} retry={()=>query.refetch()} requestKey={search}>
    <div className="table-card">
-    <div className="table-scroll"><table>
+    <div className="table-scroll"><table className="responsive-table">
      <thead><tr><th>任务</th><th>阶段</th><th>状态</th><th>创建时间</th><th>查看</th></tr></thead>
      <tbody>{list?.items.map(item=><tr key={item.id}>
-      <td>{item.name??item.kind??item.id}</td><td>{item.phase??'—'}</td><td><Badge tone={item.state}>{stateLabels[item.state]??item.state}</Badge></td><td>{formatTime(item.created_at)}</td>
-      <td><Link to={{pathname:'/jobs/'+item.id,search:params.toString()}}>查看详情</Link></td>
+      <td className="row-title">{item.name??item.kind??item.id}</td><td data-label="阶段">{item.phase??'—'}</td><td data-label="状态"><Badge tone={item.state}>{stateLabels[item.state]??item.state}</Badge></td><td data-label="创建时间">{formatTime(item.created_at)}</td>
+      <td className="row-actions"><Link to={{pathname:'/jobs/'+item.id,search:params.toString()}}>查看详情</Link></td>
      </tr>)}</tbody>
     </table></div>
     {list&&!list.items.length&&<EmptyState title="暂无执行任务" description={params.size?'请调整筛选条件或返回上一页。':'从 DNS 批量工具、证书或自动化策略发起操作。'}/>}
@@ -250,7 +250,14 @@ function JobContent({id,deny}:{id:string;deny:DenyAccess}){
    {job.result&&
     <section className="card"><h2>任务返回结果</h2>{('remaining' in job.result||job.result.unlimited===true)&&<p role="status">{job.result.unlimited===true?'免费来源，无请求额度限制':`剩余请求 ${job.result.remaining??'—'} 次`} · {String(job.result.source_provider??'')}</p>}<pre className="log-view">{JSON.stringify(job.result,null,2)}</pre></section>
    }{detail?.items&&
-    <section className="card"><h2>逐项结果</h2><div className="table-scroll"><table><thead><tr><th>项目</th><th>结果</th><th>详情</th></tr></thead><tbody>{detail.items.map(item=><tr key={item.index}><td>{item.resource_id||item.index+1}</td><td><Badge tone={item.state}>{stateLabels[item.state]??item.state}</Badge></td><td>{typeof item.detail?.message==='string'?item.detail.message:'—'}{item.detail&&<details style={{textAlign:'left'}}><summary>查看项目详情</summary><pre className="log-view">{JSON.stringify(item.detail,null,2)}</pre></details>}</td></tr>)}</tbody></table></div></section>
+    <section className="card"><h2>逐项结果</h2><div className="table-scroll"><table className="responsive-table">
+        <thead><tr><th>项目</th><th>结果</th><th>详情</th></tr></thead>
+        <tbody>{detail.items.map(item=><tr key={item.index}>
+          <td className="row-title">{item.resource_id||item.index+1}</td>
+          <td data-label="结果"><Badge tone={item.state}>{stateLabels[item.state]??item.state}</Badge></td>
+          <td data-label="详情">{typeof item.detail?.message==='string'?item.detail.message:'—'}{item.detail&&<details style={{textAlign:'left'}}><summary>查看项目详情</summary><pre className="log-view">{JSON.stringify(item.detail,null,2)}</pre></details>}</td>
+        </tr>)}</tbody>
+      </table></div></section>
    }<section className="card"><h2>执行日志</h2>
      {logs.error&&<ErrorState inline error={logs.error} retry={()=>logs.refetch()}/>}
      <pre className="log-view" style={{marginTop:16}}>{text||(logs.isPending?'正在加载执行日志…':'暂无执行日志。')}</pre>

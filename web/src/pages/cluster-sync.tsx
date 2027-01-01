@@ -173,11 +173,11 @@ function DifferenceTable({rows,complete,busy}:{rows:Diff[];complete:boolean;busy
    </select>
   </div>
   <div className="table-card">{filtered.length?<>
-   <div className="table-scroll" role="region" tabIndex={0} aria-label="集群和 DNS 差异"><table><thead><tr><th>主机与类型</th><th>Ingress 与 UID</th><th>期望值</th><th>云端值</th><th>状态与说明</th></tr></thead>
+   <div className="table-scroll" role="region" tabIndex={0} aria-label="集群和 DNS 差异"><table className="responsive-table"><thead><tr><th>主机与类型</th><th>Ingress 与 UID</th><th>期望值</th><th>云端值</th><th>状态与说明</th></tr></thead>
     <tbody>{filtered.slice((current-1)*25,current*25).map(row=><tr key={row.name+'/'+row.type}>
-     <td>{row.name}<span className="cell-secondary">{row.type||'—'}</span></td><td>{row.ingress}<span className="cell-secondary">{row.uid}</span></td>
-     <td>{row.desired?.join('、')||'—'}</td><td>{row.current?.join('、')||'—'}</td>
-     <td><Badge tone={tone[row.kind]}>{kindLabels[row.kind]}</Badge><span className="cell-secondary">{row.reason}</span></td>
+     <td className="row-title">{row.name}<span className="cell-secondary">{row.type||'—'}</span></td><td data-label="Ingress / UID">{row.ingress}<span className="cell-secondary">{row.uid}</span></td>
+     <td data-label="期望值">{row.desired?.join('、')||'—'}</td><td data-label="云端值">{row.current?.join('、')||'—'}</td>
+     <td data-label="状态与说明"><Badge tone={tone[row.kind]}>{kindLabels[row.kind]}</Badge><span className="cell-secondary">{row.reason}</span></td>
     </tr>)}</tbody>
    </table></div>
    {filtered.length>25&&<Pagination page={current} pageSize={25} total={filtered.length} onPage={setPage}/>}

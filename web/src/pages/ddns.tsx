@@ -115,17 +115,17 @@ function DeviceList({domain,user,admin}:{domain:Zone;user:string;admin:boolean})
           <Button disabled={!canIssue} variant="primary" onClick={()=>setAction({kind:'create'})}><Plus size={16}/>添加设备</Button></div>
       </div>
       {!canIssue&&<p className="change-preview ddns-message">{!data.enabled?'站点未启用 DDNS 更新，已有凭据仍可撤销。':!data.supported?'此平台无法安全绑定单条记录，暂时不能发放或轮换凭据。':'添加和轮换凭据需要目标记录的读取及更新权限。'}</p>}
-      <div className="table-card"><div className="table-scroll"><table aria-label="DDNS 设备列表"><thead><tr>
+      <div className="table-card"><div className="table-scroll"><table className="responsive-table" aria-label="DDNS 设备列表"><thead><tr>
         <th>设备 / 所属用户</th><th>绑定记录</th><th>状态</th><th>到期时间</th><th>上次使用</th><th>操作</th>
       </tr></thead><tbody>{devices.map(v=>{
         const mine=v.user_id===user;
         const valid=!v.revoked_at&&!isExpired(v);
         return <tr key={v.id}>
-          <td><strong>{v.label}</strong><span className="cell-secondary">{mine?'本人':v.user_id}</span></td>
-          <td>{v.hostname} · {v.type}<span className="cell-secondary">记录 ID {v.record_id}</span></td>
-          <td><Badge tone={valid&&data.enabled&&data.supported?'success':'neutral'}>{v.revoked_at?'已撤销':!valid?'已过期':!data.enabled||!data.supported?'已暂停':'有效'}</Badge></td>
-          <td>{formatTime(v.expires_at)}</td><td>{formatTime(v.last_used_at??undefined)}</td>
-          <td><div className="actions">
+          <td className="row-title"><strong>{v.label}</strong><span className="cell-secondary">{mine?'本人':v.user_id}</span></td>
+          <td data-label="绑定记录">{v.hostname} · {v.type}<span className="cell-secondary">记录 ID {v.record_id}</span></td>
+          <td data-label="状态"><Badge tone={valid&&data.enabled&&data.supported?'success':'neutral'}>{v.revoked_at?'已撤销':!valid?'已过期':!data.enabled||!data.supported?'已暂停':'有效'}</Badge></td>
+          <td data-label="到期时间">{formatTime(v.expires_at)}</td><td data-label="上次使用">{formatTime(v.last_used_at??undefined)}</td>
+          <td className="row-actions"><div className="actions">
             {mine&&valid&&<Button onClick={()=>setAction({kind:'example',device:v})}>配置示例</Button>}
             {mine&&valid&&canIssue&&<Button onClick={()=>setAction({kind:'rotate',device:v})}>轮换</Button>}
             {!v.revoked_at&&<Button onClick={()=>setAction({kind:'revoke',device:v})}>撤销</Button>}

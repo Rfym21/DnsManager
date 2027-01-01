@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <title>DNS Manager</title>
+  <rect width="16" height="16" rx="4" fill="#1959ed"/>
+  <path fill="#fff" d="M4 2h4a6 6 0 0 1 0 12H4v-4h2.5v1.5H8a3.5 3.5 0 0 0 0-7H6.5V6H4Z"/>
+  <g fill="#76ffe0">
+    <rect x="1.5" y="7" width="6.5" height="2" rx="1"/>
+    <circle cx="8" cy="8" r="2"/>
+  </g>
+</svg>

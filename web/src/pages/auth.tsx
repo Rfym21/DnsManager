@@ -1,14 +1,22 @@
 import {useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
-import {Fingerprint,Globe,ShieldCheck} from 'lucide-react';
+import {Fingerprint,ShieldCheck} from 'lucide-react';
 import {Navigate,useNavigate,useSearchParams} from 'react-router-dom';
 import {api,apiOperation,APIError,errorMessage} from '../lib/api';
 import {useAuth} from '../lib/context';
 import type {Session} from '../lib/types';
 import {Button,ErrorState,Field} from '../components/ui';
+import {Brand} from '../components/brand';
 import {ThemeToggle} from '../components/theme-toggle';
 import {loginWithPasskey,supportsPasskeys} from '../lib/passkeys';
 import FederatedLogin from '../components/federated-login';
+
+function AuthHeader(){
+ return <div className="auth-toolbar">
+  <div className="brand"><Brand/></div>
+  <ThemeToggle/>
+ </div>;
+}
 
 export function AuthPage(){
  const {session,setSession}=useAuth();
@@ -53,8 +61,7 @@ export function AuthPage(){
   }finally{setPending(false);}
  }
  return <main className="auth-page"><div className="auth-card card">
-  <div className="auth-toolbar"><ThemeToggle/></div>
-  <div className="brand"><span className="brand-mark"><Globe size={20}/></span>DNS Manager</div>
+  <AuthHeader/>
   <h1>{installing?'创建你的管理实例':passkey?'通行密钥登录':totp?'验证动态口令':'欢迎回来'}</h1>
   <p>{installing?'创建第一个管理员，开始集中管理域名与自动化。':passkey?'使用已注册设备的指纹、面容或 PIN 登录。':totp?'输入验证器中当前显示的 6 位动态口令。':'登录你的 DNS 管理控制台。'}</p>
   {setup.isError?<ErrorState error={setup.error} retry={()=>setup.refetch()}/>:<form onSubmit={submit}>
@@ -81,4 +88,4 @@ export function AuthPage(){
   <div className="auth-footer">自部署 · 域名、证书与自动化，一处管理</div>
  </div></main>;
 }
-export function DomainLoginPage(){const[params]=useSearchParams();const{setSession}=useAuth();const navigate=useNavigate();const[error,setError]=useState<unknown>();const[pending,setPending]=useState(false);async function exchange(){setPending(true);try{const result=await api<Session>('/auth/domain-login',{method:'POST',json:{token:params.get('token')??''}});setSession(result);navigate(`/domains/${result.domain_id}`,{replace:true});}catch(error){setError(error);}finally{setPending(false);}}return <main className="auth-page"><div className="auth-card card"><h1>域名授权登录</h1><p>兑换此链接进入已授权域名的解析管理。</p>{!!error&&<ErrorState error={error}/>}<Button variant="primary" pending={pending} onClick={exchange} disabled={!params.get('token')}>进入域名管理</Button></div></main>;}
+export function DomainLoginPage(){const[params]=useSearchParams();const{setSession}=useAuth();const navigate=useNavigate();const[error,setError]=useState<unknown>();const[pending,setPending]=useState(false);async function exchange(){setPending(true);try{const result=await api<Session>('/auth/domain-login',{method:'POST',json:{token:params.get('token')??''}});setSession(result);navigate(`/domains/${result.domain_id}`,{replace:true});}catch(error){setError(error);}finally{setPending(false);}}return <main className="auth-page"><div className="auth-card card"><AuthHeader/><h1>域名授权登录</h1><p>兑换此链接进入已授权域名的解析管理。</p>{!!error&&<ErrorState error={error}/>}<Button variant="primary" pending={pending} onClick={exchange} disabled={!params.get('token')}>进入域名管理</Button></div></main>;}
